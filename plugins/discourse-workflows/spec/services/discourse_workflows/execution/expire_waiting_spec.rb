@@ -113,5 +113,52 @@ RSpec.describe DiscourseWorkflows::Execution::ExpireWaiting do
         expect(waiting_execution.reload).to have_attributes(status: "success", timeout_action: nil)
       end
     end
+
+    context "when an unsubmitted form reaches the default wait ceiling" do
+      let(:form_execution) do
+        graph =
+          build_workflow_graph do |g|
+            g.node "trigger-1", "trigger:manual", name: "Manual"
+            g.node "form-1",
+                   "action:form",
+                   name: "Form",
+                   configuration: {
+                     "form_title" => "Appeal",
+                     "form_fields" => [{ "field_label" => "Reason", "field_type" => "text" }],
+                   }
+            g.node "after-1",
+                   "action:set_fields",
+                   name: "After",
+                   configuration: {
+                     "mode" => "raw",
+                     "include_other_fields" => true,
+                     "json_output" => '{"done": "true"}',
+                   }
+            g.chain "trigger-1", "form-1", "after-1"
+          end
+        workflow =
+          Fabricate(:discourse_workflows_workflow, created_by: user, published: true, **graph)
+
+        DiscourseWorkflows::Executor.new(workflow, "trigger-1", { "query" => "original" }).run
+      end
+
+      before { allow(MessageBus).to receive(:publish) }
+
+      it "fails the execution instead of submitting the form with its input" do
+        freeze_time
+
+        expect(form_execution).to have_attributes(status: "waiting", waiting_node_id: "form-1")
+
+        freeze_time(
+          DiscourseWorkflows::Executor::MAX_WAIT_DURATION_SECONDS.seconds.from_now + 1.second,
+        )
+        result
+
+        form_execution.reload
+        expect(form_execution.status).to eq("error")
+        expect(form_execution.execution_data.find_step(node_id: "form-1")["status"]).to eq("error")
+        expect(form_execution.execution_data.find_step(node_id: "after-1")).to be_nil
+      end
+    end
   end
 end

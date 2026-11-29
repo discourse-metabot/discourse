@@ -141,7 +141,7 @@ module DiscourseWorkflows
 
           return [exec_ctx.input_items] if page_type == COMPLETION_PAGE_TYPE
 
-          exec_ctx.put_execution_to_wait(nil)
+          exec_ctx.put_execution_to_wait(nil, timeout_action: "fail")
           [exec_ctx.input_items]
         end
 

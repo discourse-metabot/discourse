@@ -638,6 +638,13 @@ en:
         unfollow: "Leave"
         category_label: "Category"
         history_label: "History"
+        retention_days_label: "Auto-delete messages after"
+        retention_days_description: "Pinned messages are kept. A shorter period also applies to existing messages at the next nightly cleanup."
+        retention_days_site_default: "Site default (%{duration})"
+        retention_days_never: "Never"
+        retention_days_option:
+          one: "%{count} day"
+          other: "%{count} days"
         members_label: "Members"
 
       admin:
@@ -769,6 +776,10 @@ en:
         chat_settings: "Chat settings"
         indefinitely_short: "indefinitely"
         indefinitely_long: "%{chatSettingsLink} have been set to retain channel messages indefinitely."
+        channel_indefinitely_long: "This channel keeps messages indefinitely."
+        channel_long:
+          one: "Messages in this channel are deleted after %{count} day."
+          other: "Messages in this channel are deleted after %{count} days."
         short:
           one: "%{count} day"
           other: "%{count} days"

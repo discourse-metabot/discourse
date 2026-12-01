@@ -866,6 +866,25 @@ RSpec.describe Chat::Api::ChannelsController do
         end
       end
 
+      describe "when updating retention_days" do
+        it "sets the channel retention" do
+          put "/chat/api/channels/#{channel.id}", params: { channel: { retention_days: 1 } }
+
+          expect(response.status).to eq(200)
+          expect(channel.reload.retention_days).to eq(1)
+          expect(response.parsed_body["channel"]["retention_days"]).to eq(1)
+        end
+
+        it "resets to the site default when blank" do
+          channel.update!(retention_days: 1)
+
+          put "/chat/api/channels/#{channel.id}", params: { channel: { retention_days: "" } }
+
+          expect(response.status).to eq(200)
+          expect(channel.reload.retention_days).to be_nil
+        end
+      end
+
       describe "Updating a channel to add users automatically" do
         it "sets the channel to auto-update users automatically" do
           put "/chat/api/channels/#{channel.id}", params: { channel: { auto_join_users: true } }

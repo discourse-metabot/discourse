@@ -25,6 +25,12 @@ export default class ChatRetentionReminderText extends Component {
     const opts = { chatSettingsLink: this.#chatSettingsLink };
     const count = this.#countForChannelType;
 
+    if (this.#hasChannelRetention && this.type === "long") {
+      return count > 0
+        ? i18n("chat.retention_reminders.channel_long", { count })
+        : i18n("chat.retention_reminders.channel_indefinitely_long");
+    }
+
     if (count > 0) {
       return trustHTML(
         i18n(`chat.retention_reminders.${this.type}`, { ...opts, count })
@@ -36,10 +42,22 @@ export default class ChatRetentionReminderText extends Component {
     }
   }
 
+  get #hasChannelRetention() {
+    return (
+      this.args.channel.isCategoryChannel &&
+      this.args.channel.retentionDays != null
+    );
+  }
+
   get #countForChannelType() {
-    return this.args.channel.isDirectMessageChannel
-      ? this.siteSettings.chat_dm_retention_days
-      : this.siteSettings.chat_channel_retention_days;
+    if (this.args.channel.isDirectMessageChannel) {
+      return this.siteSettings.chat_dm_retention_days;
+    }
+
+    return (
+      this.args.channel.retentionDays ??
+      this.siteSettings.chat_channel_retention_days
+    );
   }
 
   <template>

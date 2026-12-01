@@ -26,6 +26,7 @@ import {
 import slugifyChannel from "discourse/plugins/chat/discourse/lib/slugify-channel";
 
 const SAVE_ERROR_NAME = "channel";
+const RETENTION_DAYS_OPTIONS = [1, 7, 30, 90];
 
 export default class ChatRouteChannelSettings extends Component {
   @service chatApi;
@@ -122,6 +123,23 @@ export default class ChatRouteChannelSettings extends Component {
     return this.siteSettings.max_chat_auto_joined_users > 0;
   }
 
+  get retentionDaysOptions() {
+    return RETENTION_DAYS_OPTIONS.map((days) => ({
+      value: String(days),
+      label: i18n("chat.settings.retention_days_option", { count: days }),
+    }));
+  }
+
+  get retentionDaysSiteDefault() {
+    const days = this.siteSettings.chat_channel_retention_days;
+    const duration =
+      days > 0
+        ? i18n("chat.retention_reminders.short", { count: days })
+        : i18n("chat.retention_reminders.indefinitely_short");
+
+    return i18n("chat.settings.retention_days_site_default", { duration });
+  }
+
   get shouldRenderDangerZone() {
     return (
       this.shouldRenderStatusSection ||
@@ -141,6 +159,7 @@ export default class ChatRouteChannelSettings extends Component {
       auto_join_users: channel.autoJoinUsers,
       allow_channel_wide_mentions: channel.allowChannelWideMentions,
       threading_enabled: channel.threadingEnabled,
+      retention_days: channel.retentionDays?.toString() ?? null,
     };
   }
 
@@ -239,6 +258,7 @@ export default class ChatRouteChannelSettings extends Component {
         channel.autoJoinUsers = result.channel.auto_join_users;
         channel.allowChannelWideMentions =
           result.channel.allow_channel_wide_mentions;
+        channel.retentionDays = result.channel.retention_days ?? null;
       }
 
       this.toasts.success({ data: { message: i18n("saved") } });
@@ -415,6 +435,30 @@ export default class ChatRouteChannelSettings extends Component {
         </form.Container>
 
         {{#if this.shouldRenderAdminFields}}
+          <form.Field
+            @description={{i18n "chat.settings.retention_days_description"}}
+            @format="large"
+            @name="retention_days"
+            @showOptional={{false}}
+            @title={{i18n "chat.settings.retention_days_label"}}
+            @type="select"
+            as |field|
+          >
+            <field.Control
+              @nonePlaceholder={{this.retentionDaysSiteDefault}}
+              as |select|
+            >
+              {{#each this.retentionDaysOptions as |option|}}
+                <select.Option @value={{option.value}}>
+                  {{option.label}}
+                </select.Option>
+              {{/each}}
+              <select.Option @value="0">
+                {{i18n "chat.settings.retention_days_never"}}
+              </select.Option>
+            </field.Control>
+          </form.Field>
+
           {{#if this.autoJoinAvailable}}
             <form.Field
               @name="auto_join_users"

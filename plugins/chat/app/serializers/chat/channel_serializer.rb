@@ -24,7 +24,8 @@ module Chat
                :current_user_membership,
                :meta,
                :threading_enabled,
-               :pinned_messages_count
+               :pinned_messages_count,
+               :retention_days
 
     has_one :last_message, serializer: Chat::LastMessageSerializer, embed: :objects
 
@@ -104,6 +105,10 @@ module Chat
 
     def include_auto_join_users?
       object.category_channel? && scope.can_edit_chat_channel?(object)
+    end
+
+    def include_retention_days?
+      object.category_channel?
     end
 
     def include_current_user_membership?

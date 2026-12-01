@@ -3600,7 +3600,8 @@ CREATE TABLE public.chat_channels (
     messages_count integer DEFAULT 0 NOT NULL,
     threading_enabled boolean DEFAULT false NOT NULL,
     last_message_id bigint,
-    emoji character varying
+    emoji character varying,
+    retention_days integer
 );
 
 
@@ -27024,6 +27025,7 @@ ALTER TABLE ONLY public.ad_plugin_house_ads_groups
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261201210000'),
 ('20261127183845'),
 ('20261127042422'),
 ('20261126120000'),

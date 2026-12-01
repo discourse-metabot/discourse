@@ -139,6 +139,29 @@ RSpec.describe Chat::UpdateChannel do
         end
       end
 
+      describe "retention_days" do
+        it "sets the channel retention" do
+          params[:retention_days] = 1
+          expect { result }.to change { channel.reload.retention_days }.from(nil).to(1)
+        end
+
+        it "resets the channel retention to the site default" do
+          channel.update!(retention_days: 7)
+          params[:retention_days] = nil
+          expect { result }.to change { channel.reload.retention_days }.from(7).to(nil)
+        end
+
+        it "keeps the current retention when not provided" do
+          channel.update!(retention_days: 7)
+          expect { result }.not_to change { channel.reload.retention_days }
+        end
+
+        it "fails with an invalid value" do
+          params[:retention_days] = -1
+          expect(result).to fail_a_contract
+        end
+      end
+
       describe "#update_site_settings" do
         before do
           SiteSetting.chat_threads_enabled = false

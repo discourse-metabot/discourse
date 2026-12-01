@@ -53,6 +53,7 @@ end
 #  emoji                       :string
 #  messages_count              :integer          default(0), not null
 #  name                        :string
+#  retention_days              :integer
 #  slug                        :string
 #  status                      :integer          default("open"), not null
 #  threading_enabled           :boolean          default(FALSE), not null

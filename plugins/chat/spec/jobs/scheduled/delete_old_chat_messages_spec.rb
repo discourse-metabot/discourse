@@ -140,6 +140,52 @@ describe Jobs::Chat::DeleteOldMessages do
         }
       end
     end
+
+    context "when a channel has its own retention" do
+      fab!(:ephemeral_channel) { Fabricate(:category_channel, retention_days: 5) }
+      fab!(:ephemeral_days_old_0) do
+        Fabricate(:chat_message, chat_channel: ephemeral_channel, created_at: base_date)
+      end
+      fab!(:ephemeral_days_old_10) do
+        Fabricate(
+          :chat_message,
+          chat_channel: ephemeral_channel,
+          created_at: base_date - 10.days - 1.second,
+        )
+      end
+
+      before { SiteSetting.chat_channel_retention_days = 20 }
+
+      def remaining?(message) = Chat::Message.with_deleted.exists?(message.id)
+
+      it "uses the channel retention instead of the site setting" do
+        messages = [
+          ephemeral_days_old_0,
+          ephemeral_days_old_10,
+          public_days_old_10,
+          public_days_old_20,
+        ]
+        described_class.new.execute
+
+        expect(messages.map { remaining?(it) }).to eq([true, false, true, false])
+      end
+
+      it "applies the channel retention when the site setting keeps messages forever" do
+        SiteSetting.chat_channel_retention_days = 0
+        messages = [ephemeral_days_old_10, public_days_old_30]
+        described_class.new.execute
+
+        expect(messages.map { remaining?(it) }).to eq([false, true])
+      end
+
+      it "keeps messages forever when the channel retention is 0" do
+        public_channel.update!(retention_days: 0)
+        messages = [public_days_old_30, ephemeral_days_old_10]
+        described_class.new.execute
+
+        expect(messages.map { remaining?(it) }).to eq([true, false])
+      end
+    end
   end
 
   describe "dm channels" do

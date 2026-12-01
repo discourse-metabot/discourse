@@ -67,6 +67,7 @@ export default class ChatChannel {
   @tracked chatableUrl;
   @tracked autoJoinUsers;
   @tracked allowChannelWideMentions;
+  @tracked retentionDays;
   @tracked membershipsCount;
   @tracked archive;
   @tracked tracking;
@@ -106,6 +107,7 @@ export default class ChatChannel {
     this.threadingEnabled = args.threading_enabled;
     this.autoJoinUsers = args.auto_join_users;
     this.allowChannelWideMentions = args.allow_channel_wide_mentions;
+    this.retentionDays = args.retention_days ?? null;
     this.currentUserMembership = args.current_user_membership;
     this.lastMessage = args.last_message;
     this.meta = args.meta;

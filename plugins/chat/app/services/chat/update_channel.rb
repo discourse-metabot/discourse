@@ -33,6 +33,7 @@ module Chat
     #   @option params [Boolean] :threading_enabled
     #   @option params [Boolean] :auto_join_users Only valid for {CategoryChannel}. Whether active users with permission to see the category should automatically join the channel.
     #   @option params [Boolean] :allow_channel_wide_mentions Allow the use of @here and @all in the channel.
+    #   @option params [Integer,nil] :retention_days Only valid for {CategoryChannel}. Days to keep messages; nil uses the site setting, 0 keeps them forever.
     #   @return [Service::Base::Context]
 
     model :channel
@@ -45,6 +46,15 @@ module Chat
       attribute :auto_join_users, :boolean, default: false
       attribute :allow_channel_wide_mentions, :boolean, default: true
       attribute :emoji, :string
+      attribute :retention_days, :integer
+
+      validates :retention_days,
+                numericality: {
+                  only_integer: true,
+                  greater_than_or_equal_to: 0,
+                  less_than_or_equal_to: 3652,
+                },
+                allow_nil: true
 
       before_validation do
         assign_attributes(

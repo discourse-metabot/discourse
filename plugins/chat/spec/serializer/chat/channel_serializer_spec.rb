@@ -10,6 +10,19 @@ describe Chat::ChannelSerializer do
   let(:guardian_user) { user }
   let(:guardian) { Guardian.new(guardian_user) }
 
+  describe "#retention_days" do
+    it "is included for category channels" do
+      chat_channel.update!(retention_days: 7)
+      expect(serializer.as_json[:retention_days]).to eq(7)
+    end
+
+    it "is not included for direct message channels" do
+      dm_channel = Fabricate(:direct_message_channel, users: [user])
+      json = described_class.new(dm_channel, scope: guardian, root: nil).as_json
+      expect(json.key?(:retention_days)).to eq(false)
+    end
+  end
+
   describe "archive status" do
     context "when user is not staff" do
       let(:guardian_user) { user }

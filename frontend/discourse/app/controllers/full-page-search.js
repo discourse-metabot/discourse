@@ -675,7 +675,11 @@ export default class FullPageSearchController extends Controller {
     }
 
     const sortOrder = this.sortOrder;
-    if (sortOrder && this.sortOrders[sortOrder].term) {
+    if (
+      sortOrder &&
+      this.sortOrders[sortOrder].term &&
+      !/\border:/.test(searchTerm)
+    ) {
       args.q += " " + this.sortOrders[sortOrder].term;
     }
 

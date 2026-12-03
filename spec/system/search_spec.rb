@@ -40,6 +40,24 @@ describe "Search" do
       expect(search_page.sort_order.value).to eq("1")
     end
 
+    it "keeps sort order available when it filters out every result" do
+      sign_in(Fabricate(:user))
+      visit("/search?q=test")
+
+      search_page.sort_order.expand
+      search_page.sort_order.select_row_by_value(5)
+
+      expect(page).to have_css(".no-results-container")
+      expect(search_page.sort_order.value).to eq("5")
+
+      search_page.clear_search_input
+      search_page.type_in_search("test order:latest")
+      search_page.click_search_button
+
+      expect(search_page).to have_search_result
+      expect(search_page.sort_order.value).to eq("1")
+    end
+
     it "works and clears search page state", mobile: true do
       visit("/search")
 

@@ -160,7 +160,7 @@ export default <template>
         }}
       />
 
-      {{#if @controller.hasResults}}
+      {{#if @controller.searchActive}}
         {{#if @controller.usingDefaultSearchType}}
           <div
             ariaLabel={{i18n "search.sort_or_bulk_actions"}}

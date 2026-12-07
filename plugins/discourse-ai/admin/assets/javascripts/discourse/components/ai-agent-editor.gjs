@@ -935,7 +935,11 @@ export default class AgentEditor extends Component {
               <AiAutomaticImageTools @tools={{@model.automatic_image_tools}} />
               <AiAgentToolCost
                 @mcpServers={{selectedMcpServers}}
+                @onDemandTools={{@model.on_demand_tools}}
+                @savedSystemPrompt={{@model.system_prompt}}
+                @savedSystemPromptTokenCount={{@model.system_prompt_token_count}}
                 @subagentTool={{subagentTool}}
+                @systemPrompt={{data.system_prompt}}
                 @tools={{selectedTools}}
               />
               <AiAgentForcedTools
@@ -969,7 +973,11 @@ export default class AgentEditor extends Component {
                     <:contextCost>
                       <AiAgentToolCost
                         @mcpServers={{selectedMcpServers}}
+                        @onDemandTools={{@model.on_demand_tools}}
+                        @savedSystemPrompt={{@model.system_prompt}}
+                        @savedSystemPromptTokenCount={{@model.system_prompt_token_count}}
                         @subagentTool={{subagentTool}}
+                        @systemPrompt={{data.system_prompt}}
                         @tools={{selectedTools}}
                       />
                     </:contextCost>

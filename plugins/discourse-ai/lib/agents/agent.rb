@@ -127,6 +127,11 @@ module DiscourseAi
           I18n.t("discourse_ai.ai_bot.agents.#{to_s.demodulize.underscore}.description")
         end
 
+        # Tools the agent only sends after the model asks for them.
+        def on_demand_tools
+          []
+        end
+
         def all_available_tools
           tools = [
             Tools::ListCategories,

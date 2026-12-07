@@ -40,6 +40,8 @@ class LocalizedAiAgentSerializer < ApplicationSerializer
              :mcp_servers,
              :subagent_ids,
              :subagent_tool_token_count,
+             :on_demand_tools,
+             :system_prompt_token_count,
              :response_format,
              :examples,
              :features
@@ -90,6 +92,15 @@ class LocalizedAiAgentSerializer < ApplicationSerializer
 
   def subagent_tool_token_count
     AiAgent.subagent_tool_token_count
+  end
+
+  def system_prompt_token_count
+    DiscourseAi::Tokenizer::OpenAiCl100kTokenizer.size(object.system_prompt.to_s)
+  end
+
+  def on_demand_tools
+    agent_class = DiscourseAi::Agents::Agent.system_agents_by_id[object.id] if object.system
+    Array(agent_class.try(:on_demand_tools)).map { |tool| tool.to_s.demodulize }
   end
 
   def mcp_servers

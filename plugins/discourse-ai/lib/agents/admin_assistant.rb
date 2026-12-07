@@ -50,6 +50,10 @@ module DiscourseAi
         ],
       }.freeze
 
+      def self.on_demand_tools
+        TOOL_GROUPS.values.flatten
+      end
+
       def thinking_effort
         "low"
       end
@@ -81,7 +85,7 @@ module DiscourseAi
         loaded_groups |= tool_groups_from_history(context&.messages || [])
         context.admin_assistant_tool_groups = loaded_groups if context
         deferred_tools =
-          TOOL_GROUPS.values.flatten - loaded_groups.flat_map { TOOL_GROUPS.fetch(it, []) }
+          self.class.on_demand_tools - loaded_groups.flat_map { TOOL_GROUPS.fetch(it, []) }
 
         super.reject { deferred_tools.include?(it) }
       end

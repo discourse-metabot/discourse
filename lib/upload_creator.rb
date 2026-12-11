@@ -133,10 +133,12 @@ class UploadCreator
       end
 
       # compute the sha of the file and generate a unique hash
-      # which is only used for secure uploads
+      # for uploads that must not be deduplicated
       sha1 = Upload.generate_digest(@file) if !external_upload_too_big
-      unique_hash = generate_fake_sha1_hash if SiteSetting.secure_uploads ||
-        external_upload_too_big || is_thumbnail
+      use_unique_hash =
+        SiteSetting.secure_uploads || external_upload_too_big || is_thumbnail ||
+          @opts[:skip_deduplication]
+      unique_hash = generate_fake_sha1_hash if use_unique_hash
 
       # we do not check for duplicate uploads if secure uploads is
       # enabled because we use a unique access hash to differentiate
@@ -145,7 +147,8 @@ class UploadCreator
       # We do not check for duplicate uploads for video thumbnails because
       # their filename needs to match with their corresponding video. This also
       # enables rebuilding the html on a topic to regenerate a thumbnail.
-      if !SiteSetting.secure_uploads && !external_upload_too_big && !is_thumbnail
+      # Callers pass skip_deduplication when the upload's own filename matters.
+      if !use_unique_hash
         # do we already have that upload?
         @upload = Upload.find_by(sha1: sha1)
 
@@ -183,15 +186,8 @@ class UploadCreator
       @upload.user_id = user_id
       @upload.original_filename = fixed_original_filename || @filename
       @upload.filesize = filesize
-      @upload.sha1 =
-        (
-          if SiteSetting.secure_uploads? || external_upload_too_big || is_thumbnail
-            unique_hash
-          else
-            sha1
-          end
-        )
-      @upload.original_sha1 = SiteSetting.secure_uploads? ? sha1 : nil
+      @upload.sha1 = use_unique_hash ? unique_hash : sha1
+      @upload.original_sha1 = SiteSetting.secure_uploads? || @opts[:skip_deduplication] ? sha1 : nil
       @upload.url = ""
       @upload.origin = @opts[:origin][0...2000] if @opts[:origin]
       @upload.extension = image_type || File.extname(@filename)[1..10]

@@ -34,6 +34,7 @@ module DiscourseAi
               file.original_filename,
               type: "discourse_ai_rag_upload",
               skip_validations: true,
+              skip_deduplication: true,
             ).create_for(current_user.id)
 
           if upload.persisted?

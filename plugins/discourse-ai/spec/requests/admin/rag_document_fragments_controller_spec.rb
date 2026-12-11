@@ -39,6 +39,20 @@ RSpec.describe DiscourseAi::Admin::RagDocumentFragmentsController do
       expect(upload.original_filename).to end_with("spec.txt")
     end
 
+    it "keeps the new filename when the same content is uploaded again" do
+      %w[faq-draft.md support-faq.md].each do |name|
+        post "/admin/plugins/discourse-ai/rag-document-fragments/files/upload.json",
+             params: {
+               file:
+                 Rack::Test::UploadedFile.new(
+                   file_from_fixtures("spec.txt", "md"),
+                   original_filename: name,
+                 ),
+             }
+        expect(response.parsed_body.dig("upload", "original_filename")).to eq(name)
+      end
+    end
+
     it "rejects image files if site setting is not enabled" do
       SiteSetting.ai_rag_images_enabled = false
 

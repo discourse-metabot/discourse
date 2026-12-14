@@ -902,6 +902,21 @@ RSpec.describe TopicsFilter do
         end
       end
 
+      describe "when `slug_generation_method` site setting is set to none" do
+        before { SiteSetting.slug_generation_method = "none" }
+
+        it "resolves existing slugs, including a parent:child chain" do
+          expect(filtered("category:category")).to contain_exactly(
+            topic_in_category.id,
+            topic_in_category_subcategory.id,
+          )
+
+          expect(filtered("category:category:category-subcategory")).to contain_exactly(
+            topic_in_category_subcategory.id,
+          )
+        end
+      end
+
       describe "when multiple categories have subcategories with the same name" do
         fab!(:category_subcategory) do
           Fabricate(:category, parent_category: category, name: "subcategory")

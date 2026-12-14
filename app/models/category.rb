@@ -429,11 +429,13 @@ class Category < ActiveRecord::Base
 
     params = {}
     params_index = 0
+    # With slug generation disabled, existing slugs are still stored encoded
+    method = SiteSetting.slug_generation_method == "none" ? :encoded : nil
 
     sqls =
       slugs.map do |slug|
         category_slugs =
-          slug.split(":").first(SiteSetting.max_category_nesting).map { Slug.for(it, "") }
+          slug.split(":").first(SiteSetting.max_category_nesting).map { Slug.for(it, "", method:) }
 
         sql = ""
 

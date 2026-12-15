@@ -2,6 +2,7 @@ import {
   click,
   currentURL,
   fillIn,
+  settled,
   visit,
   waitUntil,
 } from "@ember/test-helpers";
@@ -1266,6 +1267,24 @@ acceptance("Search - Full Page", function (needs) {
       );
   });
 
+  test("going back to the blank search page drops the failed query's warning", async function (assert) {
+    pretender.get("/search", () => response(504, "Gateway Timeout"));
+
+    await visit("/search");
+    await fillIn(".search-query", "consectetur");
+    await click(".search-cta");
+
+    assert
+      .dom(".search-container .warning")
+      .hasText(i18n("search.request_failed"), "the failure is reported");
+
+    await visit("/search");
+
+    assert
+      .dom(".search-container .warning")
+      .doesNotExist("the warning does not outlive the failed query");
+  });
+
   test("the term echoed back by the server does not re-trigger a search", async function (assert) {
     let searches = 0;
     pretender.get("/search", () => {
@@ -1429,5 +1448,48 @@ acceptance("Search - Full Page | concurrent requests", function (needs) {
     assert
       .dom(".fps-topic")
       .exists("the posts search that replaced it completes normally");
+  });
+
+  test("going back while the next page loads searches the restored query", async function (assert) {
+    const controller = this.owner.lookup("controller:full-page-search");
+    await visit("/search");
+
+    const searchAndRespond = async (term) => {
+      await fillIn(".search-query", term);
+      const search = click(".search-cta");
+      await waitUntil(() => searches.at(-1)?.queryParams.q === term);
+      pretender.resolve(searches.at(-1));
+      await search;
+    };
+    await searchAndRespond("consectetur");
+    await searchAndRespond("lorem ipsum");
+
+    controller.set("model.grouped_search_result.more_full_page_results", true);
+    controller.loadMore();
+    await waitUntil(() => searches.length === 3);
+
+    // Back to the first query while page 2 of the second is still loading
+    this.owner.lookup("service:router").transitionTo("/search?q=consectetur");
+    await waitUntil(() => searches.length === 4, { timeout: 1000 }).catch(
+      () => {}
+    );
+
+    assert.strictEqual(
+      searches.length,
+      4,
+      "the restored query is searched without waiting for the page"
+    );
+    assert.true(searches[2].aborted, "the page request is cancelled");
+
+    pretender.resolve(searches.length === 4 ? searches[3] : searches[2]);
+    await settled();
+
+    assert.strictEqual(controller.q, "consectetur", "the URL keeps the query");
+    assert
+      .dom(".search-query")
+      .hasValue("consectetur", "the search box shows the restored query");
+    assert
+      .dom("#search-result-count")
+      .includesText("consectetur", "the results answer the restored query");
   });
 });

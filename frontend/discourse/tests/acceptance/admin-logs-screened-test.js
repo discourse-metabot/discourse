@@ -1,14 +1,16 @@
-import { fillIn, visit } from "@ember/test-helpers";
+import { click, fillIn, visit } from "@ember/test-helpers";
 import { test } from "qunit";
 import { acceptance } from "discourse/tests/helpers/qunit-helpers";
 import { i18n } from "discourse-i18n";
 
 acceptance("Admin - Logs - Screened", function (needs) {
-  let ipFilter;
+  let ipFilter, exportedEntities, ipRequests;
 
   needs.user({ admin: true, can_see_emails: true, can_see_ip: true });
   needs.hooks.beforeEach(() => {
     ipFilter = null;
+    exportedEntities = [];
+    ipRequests = [];
   });
   needs.pretender((server, helper) => {
     server.get("/admin/logs/screened_emails.json", () =>
@@ -36,6 +38,21 @@ acceptance("Admin - Logs - Screened", function (needs) {
           created_at: "2026-01-01T00:00:00Z",
         },
       ]);
+    });
+    server.put("/admin/logs/screened_ip_addresses/2.json", (request) => {
+      const params = new URLSearchParams(request.requestBody);
+      ipRequests.push(`PUT ${params.get("ip_address")}`);
+      return helper.response({ success: "OK" });
+    });
+    server.delete("/admin/logs/screened_ip_addresses/2.json", () => {
+      ipRequests.push("DELETE");
+      return helper.response({ success: "OK" });
+    });
+    server.post("/export_csv/export_entity.json", (request) => {
+      exportedEntities.push(
+        new URLSearchParams(request.requestBody).get("entity")
+      );
+      return helper.response({ success: true });
     });
     server.get("/admin/logs/screened_urls.json", () =>
       helper.response([
@@ -86,6 +103,42 @@ acceptance("Admin - Logs - Screened", function (needs) {
     assert.strictEqual(ipFilter, "10.0");
   });
 
+  // parity: logs.screened-ips.edit
+  test("edits a screened IP address in its row", async function (assert) {
+    await visit("/admin/logs/screened_ip_addresses");
+    const ip = ".screened-ip-addresses .admin-list-item .ip_address";
+
+    await click(".screened-ip-addresses .admin-list-item .d-icon-pencil");
+    await fillIn(`${ip} input`, "10.0.0.9");
+    await click(".screened-ip-addresses .btn-flat");
+
+    assert.dom(ip).hasText("10.0.0.2", "Cancel restores the address");
+
+    await click(`${ip} .inline-editable-field`);
+    await fillIn(`${ip} input`, "10.0.0.3");
+    await click(".screened-ip-addresses .admin-list-item .btn-default");
+
+    assert.dom(ip).hasText("10.0.0.3");
+    assert.deepEqual(ipRequests, ["PUT 10.0.0.3"]);
+  });
+
+  // parity: logs.screened-ips.delete
+  test("deletes a screened IP address after confirming", async function (assert) {
+    await visit("/admin/logs/screened_ip_addresses");
+    await click(".screened-ip-addresses .admin-list-item .btn-danger");
+
+    assert.dom(".dialog-body").hasText(
+      i18n("admin.logs.screened_ips.delete_confirm", {
+        ip_address: "10.0.0.2",
+      })
+    );
+
+    await click(".dialog-footer .btn-primary");
+
+    assert.dom(".screened-ip-addresses .admin-list-item").doesNotExist();
+    assert.deepEqual(ipRequests, ["DELETE"]);
+  });
+
   // parity: logs.screened-urls.list
   test("lists screened URLs grouped by domain", async function (assert) {
     await visit("/admin/logs/screened_urls");
@@ -96,5 +149,32 @@ acceptance("Admin - Logs - Screened", function (needs) {
     assert
       .dom(".screened-urls .admin-list-item .match_count")
       .includesText("5");
+  });
+
+  // parity: logs.screened-emails.export
+  // parity: logs.screened-ips.export
+  // parity: logs.screened-urls.export
+  test("each screened list exports its entity as CSV", async function (assert) {
+    for (const [path, entity] of [
+      ["screened_emails", "screened_email"],
+      ["screened_ip_addresses", "screened_ip"],
+      ["screened_urls", "screened_url"],
+    ]) {
+      await visit(`/admin/logs/${path}`);
+      await click(
+        `.btn[title="${i18n(`admin.export_csv.button_title.${entity}`)}"]`
+      );
+
+      assert
+        .dom(".dialog-body")
+        .hasText(i18n("admin.export_csv.success"), `${entity} export starts`);
+      await click(".dialog-footer .btn-primary");
+    }
+
+    assert.deepEqual(exportedEntities, [
+      "screened_email",
+      "screened_ip",
+      "screened_url",
+    ]);
   });
 });

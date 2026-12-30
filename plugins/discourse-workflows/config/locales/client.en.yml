@@ -16,6 +16,9 @@ en:
               workflows:
                 name: Workflows
                 description: Build, edit and turn on the workflows that run on your community.
+              run:
+                name: Run
+                description: Start the workflows you can run.
               variables:
                 name: Variables
                 description: Values your workflows share and read by name.
@@ -68,6 +71,14 @@ en:
           description: "AI-assisted workflow authoring"
           workflow_authoring: "Workflow authoring"
     discourse_workflows:
+      delegated_runs:
+        title: "Workflows you can run"
+        empty: "None of the workflows you can run are published right now."
+        workflow: "Workflow"
+        last_run: "Last run"
+        never: "Never"
+        run: "Run"
+        started: "“%{name}” started"
       liquid_editor:
         sections:
           recommended: "Recommended"

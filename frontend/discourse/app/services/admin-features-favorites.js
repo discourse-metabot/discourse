@@ -16,6 +16,10 @@ export default class AdminFeaturesFavorites extends Service {
   #loading;
 
   load() {
+    // Only staff have any.
+    if (!this.currentUser?.staff) {
+      return;
+    }
     this.#loading ??= ajax(URL)
       .then((result) => (this.pages = this.#openable(result.pages)))
       .catch((error) => {

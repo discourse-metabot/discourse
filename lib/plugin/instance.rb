@@ -808,6 +808,16 @@ class Plugin::Instance
     @admin_features ||= AdminFeatures.load(File.join(directory, "config", "admin_features.yml"))
   end
 
+  # Spike: something admins can delegate with a role (see
+  # CollaboratorPermissions). The plugin checks it where the action happens,
+  # with `guardian.has_collaborator_permission?(id, target)`.
+  def register_collaborator_permission(id, **options)
+    DiscoursePluginRegistry.register_collaborator_permission(
+      CollaboratorPermissions::Permission.new(id:, **options),
+      self,
+    )
+  end
+
   # Spike: what the Overview tab of one of this plugin's features shows (see
   # AdminFeatureSummaries); `class_name` names an AdminFeatureSummaries::Base.
   def register_admin_feature_summary(feature, class_name)

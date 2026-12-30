@@ -8,7 +8,7 @@ import { adminIaCoreSections } from "discourse/lib/admin-ia-sections";
 const OWN_PAGE = ["all-settings/settings"];
 
 // Detail pages that never had a list's classes.
-const OWN_CLASSES = ["adminBotsNew"];
+const OWN_CLASSES = ["adminBotsNew", "adminRole", "adminRoleNew"];
 
 // Features of the IA handoff that have no page yet.
 const COMING_SOON = ["invites", "domain"];

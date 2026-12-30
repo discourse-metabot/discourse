@@ -83,6 +83,8 @@ class CurrentUserSerializer < BasicUserSerializer
              :has_unseen_features,
              :has_new_upcoming_changes,
              :can_see_emails,
+             :collaborator_permissions,
+             :opens_admin,
              :can_localize_content?,
              :effective_locale,
              :can_see_ip,
@@ -454,6 +456,23 @@ class CurrentUserSerializer < BasicUserSerializer
 
   def do_not_disturb_channel_position
     MessageBus.last_id("/do-not-disturb/#{object.id}")
+  end
+
+  # Spike: what the user's roles delegate to them, for what the client shows.
+  def collaborator_permissions
+    object.collaborator_grants.ids
+  end
+
+  def include_collaborator_permissions?
+    object.collaborator_grants.ids.present?
+  end
+
+  def opens_admin
+    true
+  end
+
+  def include_opens_admin?
+    scope.is_staff? || scope.is_collaborator?
   end
 
   def can_see_emails

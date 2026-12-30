@@ -10,6 +10,8 @@ RSpec.describe DiscourseDataExplorer::RestoreQuery do
     let(:id) { query.id.to_s }
     let(:params) { { id: } }
 
+    before { SiteSetting.data_explorer_enabled = true }
+
     context "when the actor is not an admin" do
       fab!(:actor, :moderator)
 

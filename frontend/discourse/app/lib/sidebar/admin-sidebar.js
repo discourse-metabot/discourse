@@ -4,6 +4,7 @@ import { loadAdminFeatureData } from "discourse/lib/admin-ia-plugin-features";
 import { setAdminIaRouter } from "discourse/lib/admin-ia-routes";
 import { getOwnerWithFallback } from "discourse/lib/get-owner";
 import getURL from "discourse/lib/get-url";
+import { opensAdmin } from "discourse/lib/opens-admin";
 import { newNavigationSections } from "discourse/lib/sidebar/admin-new-navigation";
 import BaseCustomSidebarPanel from "discourse/lib/sidebar/base-custom-sidebar-panel";
 import BaseCustomSidebarSection from "discourse/lib/sidebar/base-custom-sidebar-section";
@@ -355,7 +356,7 @@ export default class AdminSidebarPanel extends BaseCustomSidebarPanel {
       "service:current-user"
     );
 
-    if (!currentUser?.staff) {
+    if (!opensAdmin(currentUser)) {
       return null;
     }
 
@@ -383,7 +384,7 @@ export default class AdminSidebarPanel extends BaseCustomSidebarPanel {
       "service:admin-sidebar-state-manager"
     );
 
-    if (!currentUser?.staff) {
+    if (!opensAdmin(currentUser)) {
       return [];
     }
 
@@ -394,7 +395,8 @@ export default class AdminSidebarPanel extends BaseCustomSidebarPanel {
     return newNavigationSections({
       router,
       moderator: !currentUser.admin,
-      favorites: adminFeaturesFavorites,
+      staff: currentUser.staff,
+      favorites: currentUser.staff ? adminFeaturesFavorites : undefined,
     }).map((section) =>
       defineAdminSection(
         section,

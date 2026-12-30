@@ -8,6 +8,7 @@ import { tabUrl } from "discourse/admin/lib/admin-ia-destination";
 import { featureTabForRoute } from "discourse/admin/lib/admin-ia-feature-route";
 import { visibleAdminIaSections } from "discourse/admin/lib/admin-ia-registry";
 import getURL from "discourse/lib/get-url";
+import { opensAdmin } from "discourse/lib/opens-admin";
 import DBreadcrumbsItem from "discourse/ui-kit/d-breadcrumbs-item";
 import { i18n } from "discourse-i18n";
 
@@ -37,7 +38,7 @@ function shownRoute(router) {
 export function currentFeatureTrail({ currentUser, router }) {
   const route = shownRoute(router);
   if (
-    !currentUser?.staff ||
+    !opensAdmin(currentUser) ||
     !route ||
     OWN_TRAIL.test(route.name) ||
     route.name === "admin.dashboard"

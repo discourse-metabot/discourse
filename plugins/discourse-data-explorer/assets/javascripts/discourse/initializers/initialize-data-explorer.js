@@ -1,3 +1,4 @@
+import { hasCollaboratorPermission } from "discourse/lib/opens-admin";
 import { QueriesSchema } from "../data/schemas/queries.js";
 
 export default {
@@ -5,7 +6,12 @@ export default {
   initialize(container) {
     container.lookup("service:store").addPluralization("query", "queries");
 
-    if (container.lookup("service:current-user")?.admin) {
+    const currentUser = container.lookup("service:current-user");
+    if (
+      currentUser?.admin ||
+      hasCollaboratorPermission(currentUser, "data_explorer.run") ||
+      hasCollaboratorPermission(currentUser, "data_explorer.manage")
+    ) {
       container
         .lookup("service:warp-store")
         .schema.registerResources([QueriesSchema]);

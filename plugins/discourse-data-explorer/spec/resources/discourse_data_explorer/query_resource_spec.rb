@@ -3,6 +3,8 @@
 RSpec.describe DiscourseDataExplorer::QueryResource, type: :resource do
   fab!(:admin)
 
+  before { SiteSetting.data_explorer_enabled = true }
+
   it { is_expected.to declare_model(DiscourseDataExplorer::Query) }
   it { is_expected.to declare_type(:queries) }
   it { is_expected.to declare_namespace("data-explorer") }

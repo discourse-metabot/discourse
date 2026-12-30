@@ -11,7 +11,8 @@ module DiscourseEvents
       def can_create_discourse_post_event?
         return false if anonymous?
         @can_create_discourse_post_event ||=
-          user.in_any_groups?(SiteSetting.discourse_post_event_allowed_on_groups_map)
+          user.in_any_groups?(SiteSetting.discourse_post_event_allowed_on_groups_map) ||
+            has_collaborator_permission?("events.create")
       end
 
       def can_act_on_discourse_post_event?(event)

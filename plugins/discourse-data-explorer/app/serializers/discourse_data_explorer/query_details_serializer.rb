@@ -11,7 +11,7 @@ module DiscourseDataExplorer
                :dashboard_mounted
 
     def include_sql?
-      scope&.is_admin?
+      scope&.can_manage_queries?
     end
 
     def param_info

@@ -4,7 +4,9 @@ module DiscourseDataExplorer
   class QueriesController < JsonApiKit::BaseController
     requires_plugin PLUGIN_NAME
 
-    before_action :ensure_admin
+    before_action :ensure_can_manage_queries, except: %i[index show]
+    before_action :ensure_can_run_queries, only: %i[index show]
+    after_action :log_managed_queries, only: %i[create update destroy restore]
 
     resource :queries
     transition_action :restore
@@ -53,6 +55,22 @@ module DiscourseDataExplorer
         on_model_not_found(:query) { raise Discourse::NotFound }
         on_failure { render_service_failure(result) }
       end
+    end
+
+    private
+
+    def ensure_can_manage_queries
+      raise Discourse::InvalidAccess if !guardian.can_manage_queries?
+    end
+
+    # The resource's scope leaves out the ones a role doesn't cover.
+    def ensure_can_run_queries
+      return if guardian.can_manage_queries?
+      raise Discourse::InvalidAccess if !guardian.has_collaborator_permission?("data_explorer.run")
+    end
+
+    def log_managed_queries
+      guardian.log_collaborator_use("data_explorer.manage") if response.successful?
     end
   end
 end

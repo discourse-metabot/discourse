@@ -12,6 +12,7 @@ features:
     toggle_setting: data_explorer_enabled
   tabs:
   - id: queries
+    permissions: [data_explorer.run, data_explorer.manage]
     route: adminPlugins.show.explorer
     route_models:
     - discourse-data-explorer

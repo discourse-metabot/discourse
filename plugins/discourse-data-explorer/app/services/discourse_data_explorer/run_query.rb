@@ -46,7 +46,7 @@ module DiscourseDataExplorer
     end
 
     def can_explain_query(guardian:, params:)
-      !params.explain || guardian.is_admin?
+      !params.explain || guardian.can_manage_queries?
     end
 
     def execute_query(query:, params:, guardian:)
@@ -66,7 +66,8 @@ module DiscourseDataExplorer
       )
     end
 
-    def record_run(query:)
+    def record_run(query:, guardian:)
+      guardian.log_collaborator_use("data_explorer.run", query)
       query.update_columns(last_run_at: Time.current)
       QueryStat.log(query.id)
     end

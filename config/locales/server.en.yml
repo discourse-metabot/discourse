@@ -7032,6 +7032,9 @@ en:
         unsupported_extension: "File extension .%{ext} is not supported (use png, gif, or svg)."
         duplicate_filename: "Filename appears more than once in the CSV."
 
+  collaborator_roles:
+    errors:
+      unknown_people: "Some of these people don't have an account here."
   discourse_id:
     already_registered: "This site is already registered with Discourse ID"
     errors:

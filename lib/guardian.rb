@@ -141,6 +141,26 @@ class Guardian
     @user.admin?
   end
 
+  # Spike: whether the user's roles delegate this to them, for `target` when
+  # given (see CollaboratorPermissions). It says nothing of what they can do as
+  # an admin or through a group.
+  def has_collaborator_permission?(permission, target = nil)
+    authenticated? && @user.collaborator_grants.allow?(permission, target)
+  end
+
+  # Spike: non-staff whose roles give them some pages of the admin.
+  def is_collaborator?
+    return false if !authenticated?
+    ids = @user.collaborator_grants.ids
+    ids.any? && ids.intersect?(CollaboratorPermissions.with_admin_pages)
+  end
+
+  # Counts a use of what a role delegates. Admins don't need a role for it.
+  def log_collaborator_use(permission, target = nil)
+    return if is_admin? || !has_collaborator_permission?(permission, target)
+    CollaboratorPermissionUse.log(@user, permission)
+  end
+
   def is_staff?
     @user.staff?
   end

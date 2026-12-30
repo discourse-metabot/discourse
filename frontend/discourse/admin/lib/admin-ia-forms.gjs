@@ -23,6 +23,7 @@ import AdminFeatureApiKeys from "discourse/admin/components/admin-feature-api-ke
 import AdminFeatureBackups from "discourse/admin/components/admin-feature-backups";
 import AdminFeatureBadges from "discourse/admin/components/admin-feature-badges";
 import AdminFeatureCategories from "discourse/admin/components/admin-feature-categories";
+import AdminFeatureCollaborators from "discourse/admin/components/admin-feature-collaborators";
 import AdminFeatureColorPalettes from "discourse/admin/components/admin-feature-color-palettes";
 import AdminFeatureDashboard from "discourse/admin/components/admin-feature-dashboard";
 import AdminFeatureDebug from "discourse/admin/components/admin-feature-debug";
@@ -44,6 +45,7 @@ import AdminFeatureProblems from "discourse/admin/components/admin-feature-probl
 import AdminFeatureReviewQueue from "discourse/admin/components/admin-feature-review-queue";
 import AdminFeatureReviewSettings from "discourse/admin/components/admin-feature-review-settings";
 import AdminFeatureRobotsTxt from "discourse/admin/components/admin-feature-robots-txt";
+import AdminFeatureRoles from "discourse/admin/components/admin-feature-roles";
 import AdminFeatureSearchLogs from "discourse/admin/components/admin-feature-search-logs";
 import AdminFeatureSiteTexts from "discourse/admin/components/admin-feature-site-texts";
 import AdminFeatureStaffActionLogs from "discourse/admin/components/admin-feature-staff-action-logs";
@@ -202,6 +204,11 @@ const ADMIN_IA_FORMS = {
       "created_through",
       "uses_default",
     ],
+  },
+  "roles/roles": { component: AdminFeatureRoles, embedsPage: true },
+  "roles/collaborators": {
+    component: AdminFeatureCollaborators,
+    embedsPage: true,
   },
   "backups/backups": { component: backups("backups"), embedsPage: true },
   "backups/logs": { component: backups("logs"), embedsPage: true },

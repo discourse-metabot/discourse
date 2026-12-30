@@ -194,6 +194,8 @@ after_initialize do
 
   add_to_class(:guardian, :can_manage_workflows?) { is_admin? }
 
+  register_collaborator_permission("workflows.run", targets: DiscourseWorkflows::DelegableWorkflows)
+
   nodes_dir = File.join(File.dirname(__FILE__), "lib/discourse_workflows/nodes")
   Dir.glob(File.join(nodes_dir, "**/*.rb")).each { |f| Rails.autoloaders.main.load_file(f) }
 

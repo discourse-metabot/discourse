@@ -8856,6 +8856,9 @@ en:
             groups:
               name: "Groups"
               description: "Organize members into groups and grant access together."
+            roles:
+              name: "Roles"
+              description: "Give people on your team specific admin tasks without making them admins."
             invites:
               name: "Invites"
               description: "Invite people to join and keep track of the invites you've sent."
@@ -9198,6 +9201,11 @@ en:
             reports:
               reports:
                 name: "Reports"
+            roles:
+              roles:
+                name: "Roles"
+              collaborators:
+                name: "People"
             api_keys:
               api_keys:
                 name: "API keys"
@@ -9912,6 +9920,76 @@ en:
         none_selected: "Select a group to get started"
         no_custom_groups: "Create a new custom group"
 
+      roles:
+        add: "Add role"
+        edit: "Edit"
+        save: "Save role"
+        delete: "Delete role"
+        delete_confirm: "Delete the role “%{name}”? The people who have it lose what it lets them do right away."
+        back: "Back to roles"
+        saved: "Role saved"
+        empty_title: "No roles yet"
+        empty: "A role lets someone do a specific admin task, such as running reports, without being an admin. Groups keep working as they do now."
+        no_people_title: "No one has a role yet"
+        no_people: "People you give a role to are listed here, with what they've used it for."
+        role: "Role"
+        lets_people: "Lets people"
+        lets_them: "Lets them"
+        full_trust_badge: "Admin-level"
+        people: "People"
+        person: "Person"
+        roles: "Roles"
+        last_used: "Last used"
+        never: "Never"
+        nothing: "Nothing yet"
+        count:
+          one: "%{count} person has a role"
+          other: "%{count} people have a role"
+        staff: "Staff"
+        staff_title: "Already an admin or moderator"
+        used:
+          one: "used once in the last 30 days"
+          other: "used %{count} times in the last 30 days"
+        not_used: "not used in the last 30 days"
+        limited:
+          one: "%{count} selected"
+          other: "%{count} selected"
+        form:
+          name: "Name"
+          name_placeholder: "Reporting"
+          description: "Description"
+          permissions: "What it lets people do"
+          people: "People"
+          people_description: "They get everything above as soon as you save. Someone can have more than one role."
+          people_placeholder: "Search people"
+          scope: "Which ones"
+          all: "All, including ones added later"
+          some: "Only selected"
+          choose: "Choose…"
+          full_trust: "Treat people with this as admins. It can be used to read anything stored on the site, including personal messages, email addresses and secret keys."
+        features:
+          data_explorer: "Data Explorer"
+          workflows: "Workflows"
+          events: "Events"
+        permissions:
+          data_explorer:
+            run:
+              name: "Run reports"
+              description: "Open reports, run them and download the results. The SQL stays hidden."
+            manage:
+              name: "Build reports"
+              description: "Write SQL, and create, edit and delete reports."
+          workflows:
+            run:
+              name: "Run workflows"
+              description: "Start published workflows that have a manual trigger. The steps and credentials stay hidden."
+          events:
+            create:
+              name: "Create events"
+              description: "Add events to topics, on top of the groups that already can."
+        home:
+          title: "Your admin pages"
+          description: "Your roles let you use these."
       api_keys:
         title: "API keys"
         description: "Manage keys for external API access."

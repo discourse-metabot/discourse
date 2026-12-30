@@ -1,3 +1,4 @@
+import { opensAdmin } from "discourse/lib/opens-admin";
 import BaseSectionLink from "discourse/lib/sidebar/base-community-section-link";
 import { i18n } from "discourse-i18n";
 
@@ -22,7 +23,7 @@ export default class AdminSectionLink extends BaseSectionLink {
   }
 
   get shouldDisplay() {
-    return !!this.currentUser?.staff;
+    return opensAdmin(this.currentUser);
   }
 
   get defaultPrefixValue() {

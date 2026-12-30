@@ -1420,6 +1420,28 @@
     {
       "section": "members",
       "item": {
+        "id": "roles",
+        "icon": "user-gear",
+        "isNew": true
+      },
+      "tabs": [
+        {
+          "id": "roles",
+          "details": [
+            "adminRole",
+            "adminRoleNew"
+          ],
+          "hasSettings": false
+        },
+        {
+          "id": "collaborators",
+          "hasSettings": false
+        }
+      ]
+    },
+    {
+      "section": "members",
+      "item": {
         "id": "invites",
         "icon": "paper-plane"
       },

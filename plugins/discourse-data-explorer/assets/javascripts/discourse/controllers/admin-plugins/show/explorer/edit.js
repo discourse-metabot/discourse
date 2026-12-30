@@ -7,6 +7,7 @@ import { ajax } from "discourse/lib/ajax";
 import { popupAjaxError } from "discourse/lib/ajax-error";
 import { AUTO_GROUPS } from "discourse/lib/constants";
 import { bind } from "discourse/lib/decorators";
+import { hasCollaboratorPermission } from "discourse/lib/opens-admin";
 import { measuredMin } from "discourse/lib/resize-measurements";
 import { i18n } from "discourse-i18n";
 import QueryHelp from "discourse/plugins/discourse-data-explorer/discourse/components/modal/query-help";
@@ -25,6 +26,7 @@ const HIDE_SCHEMA_KEY = "hide_schema";
 const DASHBOARD_REPORT_SOURCE = "data_explorer_query";
 
 export default class PluginsExplorerController extends Controller {
+  @service currentUser;
   @service modal;
   @service dialog;
   @service siteSettings;
@@ -77,6 +79,13 @@ export default class PluginsExplorerController extends Controller {
     }
   }
 
+  get canManage() {
+    return (
+      this.currentUser.admin ||
+      hasCollaboratorPermission(this.currentUser, "data_explorer.manage")
+    );
+  }
+
   // While a query is running (or AI is generating) the actions in the action
   // bar shouldn't be usable — the interstitial "Save changes and run" state
   // is confusing otherwise.
@@ -108,7 +117,7 @@ export default class PluginsExplorerController extends Controller {
   }
 
   get editDisabled() {
-    return this.model.is_default;
+    return this.model.is_default || !this.canManage;
   }
 
   get editingQuery() {
@@ -152,7 +161,7 @@ export default class PluginsExplorerController extends Controller {
   }
 
   get showDashboardToggle() {
-    return !this.model.destroyed;
+    return this.currentUser.admin && !this.model.destroyed;
   }
 
   get dashboardToggleIcon() {

@@ -27,6 +27,15 @@ Check the less visible branches too. `CurrentUserSerializer#include_can_run_setu
 
 Moderators receive standalone pages marked `moderator: true` and eligible features and tabs, with Overview access derived from summary classes. The spike removes `admin_only` redirects. Placement metadata can still contain names outside the visible tabs. Enforce access on every data endpoint even if the client hides a link. Check moderator demotion, unavailable plugins and direct URLs.
 
+## Open tabs to people with a role
+
+On `dev/admin-roles-spike` an admin can give someone who isn't staff a role with chosen permissions (`lib/collaborator_permissions.rb`, `CollaboratorRole`).
+
+- A tab with `permissions: [...]` in `admin_features.yml` is listed for whoever has one of them through a role. `delegated_only: true` hides it from admins: use it when role holders get a simpler page than the full feature (Workflows' Run tab).
+- `AdminFeatureData.without_admin_pages` trims the map for them, as for moderators, and marks their tabs `moderator`. Listing a tab grants nothing: check the permission in its endpoints with `guardian.has_collaborator_permission?`.
+- `CollaboratorConstraint` routes `/admin`, features and plugin pages to `Admin::CollaboratorsController` for role holders who aren't staff. Every other admin URL stays a 404.
+- On the client use `opensAdmin(currentUser)` for "can enter the admin". `currentUser.staff` and `currentUser.admin` checks in plugin pages each need a look when a feature becomes delegable.
+
 ## Extract browsing history to the rollout
 
 The spike adds `admin_page` and, for named details, `admin_page_dynamic_title` to the existing browser pageview. [Visit recording](../database/history-and-favorites.md) runs in middleware and bypasses `Admin::FeaturePagesController`. At the inspected revision #48153 still posts visits to the controller and stores titles. When porting the spike, check the per-user gate both before updating local history or attaching the key and before persisting a visit on the server. Keep the controller gate for reads and clearing. With the gate off, verify the ordinary pageview still fires without either admin field and no personal history is written.

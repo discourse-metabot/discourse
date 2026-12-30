@@ -76,8 +76,10 @@ const opensFeature = (item, router) => ({
 // The fixed links at the top of the sidebar, outside any section. Manage
 // account has no core pages; Account shows only once a (hosting) plugin gives
 // the feature tabs.
-export function pinnedLinks({ router, moderator = false } = {}) {
-  return (moderator ? MODERATOR_PINNED : PINNED).flatMap(
+export function pinnedLinks({ router, moderator = false, staff = true } = {}) {
+  const pinned = moderator ? MODERATOR_PINNED : PINNED;
+  // People with only a role's pages get Home, then those.
+  return (staff ? pinned : [PINNED[0]]).flatMap(
     ({ name, key, icon, item: itemId }) => {
       const link = {
         name,
@@ -261,6 +263,7 @@ const withoutIcon = (link) =>
 export function newNavigationSections({
   router,
   moderator = false,
+  staff = true,
   favorites,
 }) {
   const active = createCache(() =>
@@ -275,9 +278,13 @@ export function newNavigationSections({
         section.name === "favorites" ? link : unlessFavorite(link, activeUrl)
       ),
   });
-  return sidebarSections({ router, moderator, favorites, activeUrl }).map(
-    prepare
-  );
+  return sidebarSections({
+    router,
+    moderator,
+    staff,
+    favorites,
+    activeUrl,
+  }).map(prepare);
 }
 
 // A page that's in Favorites is highlighted there, not where else it is.
@@ -286,12 +293,12 @@ const unlessFavorite = (link, activeUrl) => ({
   currentWhen: () => (activeUrl() ? false : link.currentWhen?.()),
 });
 
-function sidebarSections({ router, moderator, favorites, activeUrl }) {
+function sidebarSections({ router, moderator, staff, favorites, activeUrl }) {
   return [
     {
       name: "root",
       hideSectionHeader: true,
-      links: pinnedLinks({ router, moderator }),
+      links: pinnedLinks({ router, moderator, staff }),
     },
     ...(favorites ? [favoritesSection(favorites, activeUrl)] : []),
     ...(moderator

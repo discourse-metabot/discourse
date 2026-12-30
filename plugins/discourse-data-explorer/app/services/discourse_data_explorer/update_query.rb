@@ -57,7 +57,7 @@ module DiscourseDataExplorer
     private
 
     def can_update_query(guardian:)
-      guardian.is_admin?
+      guardian.can_manage_queries?
     end
 
     def fetch_query(params:, options:)

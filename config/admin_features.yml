@@ -792,6 +792,17 @@ features:
           - adminGroups.settings
   - section: members
     item:
+      id: roles
+      icon: user-gear
+      is_new: true
+    tabs:
+      - id: roles
+        details:
+          - adminRole
+          - adminRoleNew
+      - id: collaborators
+  - section: members
+    item:
       id: invites
       icon: paper-plane
     tabs:

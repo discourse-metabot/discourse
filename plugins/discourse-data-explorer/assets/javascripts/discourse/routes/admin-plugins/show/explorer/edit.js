@@ -21,11 +21,17 @@ export default class AdminPluginsExplorerQueriesDetails extends DiscourseRoute {
       data.params = urlParams;
     }
 
+    // Only for building it.
+    const { canManage } = this.controllerFor(this.routeName);
     const [groups, schema, availableTags, queryResponse] = await Promise.all([
-      ajax("/admin/plugins/discourse-data-explorer/groups.json"),
-      ajax("/admin/plugins/discourse-data-explorer/schema.json", {
-        cache: true,
-      }),
+      canManage
+        ? ajax("/admin/plugins/discourse-data-explorer/groups.json")
+        : [],
+      canManage
+        ? ajax("/admin/plugins/discourse-data-explorer/schema.json", {
+            cache: true,
+          })
+        : {},
       ajax("/admin/plugins/discourse-data-explorer/queries/tags.json"),
       ajax(
         `/admin/plugins/discourse-data-explorer/queries/${params.query_id}`,
@@ -52,6 +58,7 @@ export default class AdminPluginsExplorerQueriesDetails extends DiscourseRoute {
     const shouldAutoRun = !!transition.to.queryParams.run;
     const showCachedResult = !!cachedResult && !shouldAutoRun;
     const aiAvailable =
+      controller.canManage &&
       dataExplorerAiQueriesEnabled(this.siteSettings) &&
       !model.model.is_default;
     const defaultMode = aiAvailable ? (rememberedMode() ?? "ai") : "manual";

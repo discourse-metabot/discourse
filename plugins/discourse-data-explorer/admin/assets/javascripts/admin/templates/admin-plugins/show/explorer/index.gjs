@@ -20,21 +20,23 @@ export default <template>
   <div class="admin-detail">
     <DPageSubheader @titleLabel={{i18n "explorer.queries"}}>
       <:actions as |actions|>
-        <actions.Wrapped>
-          <DPickFilesButton
-            class="d-page-action-button btn-small"
-            @acceptedFormatsOverride={{@controller.acceptedImportFileTypes}}
-            @icon="upload"
-            @label="explorer.import.label"
-            @onFilesPicked={{@controller.import}}
-            @showButton="true"
+        {{#if @controller.canManage}}
+          <actions.Wrapped>
+            <DPickFilesButton
+              class="d-page-action-button btn-small"
+              @acceptedFormatsOverride={{@controller.acceptedImportFileTypes}}
+              @icon="upload"
+              @label="explorer.import.label"
+              @onFilesPicked={{@controller.import}}
+              @showButton="true"
+            />
+          </actions.Wrapped>
+          <actions.Primary
+            @icon="plus"
+            @label="explorer.add_query"
+            @route="adminPlugins.show.explorer.new"
           />
-        </actions.Wrapped>
-        <actions.Primary
-          @icon="plus"
-          @label="explorer.add_query"
-          @route="adminPlugins.show.explorer.new"
-        />
+        {{/if}}
       </:actions>
     </DPageSubheader>
 
@@ -194,72 +196,74 @@ export default <template>
                     @route="adminPlugins.show.explorer.edit"
                     {{on "click" @controller.scrollTop}}
                   >
-                    {{#if query.isDefault}}
+                    {{#if (or query.isDefault (not @controller.canManage))}}
                       {{i18n "explorer.view_query"}}
                     {{else}}
                       {{i18n "edit"}}
                     {{/if}}
                   </LinkTo>
 
-                  <DMenu
-                    @icon="ellipsis-vertical"
-                    @identifier="query-row-menu"
-                    @placement="bottom-end"
-                    @title={{i18n "more_options"}}
-                    @triggerClass="btn-default btn-small query-row__menu-trigger"
-                  >
-                    <:content as |menu|>
-                      <DDropdownMenu as |dropdown|>
-                        <dropdown.item>
-                          <DButton
-                            class="btn-transparent query-row__dashboard-toggle"
-                            @action={{fn
-                              @controller.toggleDashboard
-                              query
-                              menu.close
-                            }}
-                            @disabled={{and
-                              (not query.dashboardMounted)
-                              (not query.dashboardMountable)
-                            }}
-                            @icon={{if
-                              query.dashboardMounted
-                              "thumbtack-slash"
-                              "thumbtack"
-                            }}
-                            @label={{if
-                              query.dashboardMounted
-                              "explorer.dashboard.remove"
-                              "explorer.dashboard.add"
-                            }}
-                            @translatedTitle={{if
-                              (not
-                                (or
+                  {{#if @controller.canManage}}<DMenu
+                      @icon="ellipsis-vertical"
+                      @identifier="query-row-menu"
+                      @placement="bottom-end"
+                      @title={{i18n "more_options"}}
+                      @triggerClass="btn-default btn-small query-row__menu-trigger"
+                    >
+                      <:content as |menu|>
+                        <DDropdownMenu as |dropdown|>
+                          {{#if @controller.currentUser.admin}}
+                            <dropdown.item>
+                              <DButton
+                                class="btn-transparent query-row__dashboard-toggle"
+                                @action={{fn
+                                  @controller.toggleDashboard
+                                  query
+                                  menu.close
+                                }}
+                                @disabled={{and
+                                  (not query.dashboardMounted)
+                                  (not query.dashboardMountable)
+                                }}
+                                @icon={{if
                                   query.dashboardMounted
-                                  query.dashboardMountable
-                                )
-                              )
-                              (i18n "explorer.dashboard.unmountable")
-                            }}
-                          />
-                        </dropdown.item>
-                        {{#unless query.isDefault}}
-                          <dropdown.item>
-                            <DButton
-                              class="btn-transparent --danger query-row__delete"
-                              @action={{fn
-                                @controller.deleteQuery
-                                query
-                                menu.close
-                              }}
-                              @icon="trash-can"
-                              @label="explorer.delete"
-                            />
-                          </dropdown.item>
-                        {{/unless}}
-                      </DDropdownMenu>
-                    </:content>
-                  </DMenu>
+                                  "thumbtack-slash"
+                                  "thumbtack"
+                                }}
+                                @label={{if
+                                  query.dashboardMounted
+                                  "explorer.dashboard.remove"
+                                  "explorer.dashboard.add"
+                                }}
+                                @translatedTitle={{if
+                                  (not
+                                    (or
+                                      query.dashboardMounted
+                                      query.dashboardMountable
+                                    )
+                                  )
+                                  (i18n "explorer.dashboard.unmountable")
+                                }}
+                              />
+                            </dropdown.item>
+                          {{/if}}
+                          {{#unless query.isDefault}}
+                            <dropdown.item>
+                              <DButton
+                                class="btn-transparent --danger query-row__delete"
+                                @action={{fn
+                                  @controller.deleteQuery
+                                  query
+                                  menu.close
+                                }}
+                                @icon="trash-can"
+                                @label="explorer.delete"
+                              />
+                            </dropdown.item>
+                          {{/unless}}
+                        </DDropdownMenu>
+                      </:content>
+                    </DMenu>{{/if}}
                 </cell.Controls>
               </:row>
             </AdminList>

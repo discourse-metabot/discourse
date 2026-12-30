@@ -194,8 +194,24 @@ after_initialize do
   add_to_class(:guardian, :user_can_access_query?) do |query|
     return false if !current_user
     return true if current_user.admin?
+    return true if has_collaborator_permission?("data_explorer.run", query)
     query.groups.any? { |group| user_is_a_member_of_group?(group) }
   end
+
+  add_to_class(:guardian, :can_manage_queries?) do
+    is_admin? || has_collaborator_permission?("data_explorer.manage")
+  end
+
+  register_collaborator_permission(
+    "data_explorer.run",
+    targets: DiscourseDataExplorer::DelegableQueries,
+  )
+  # Its SQL reads any table, secrets included.
+  register_collaborator_permission(
+    "data_explorer.manage",
+    full_trust: true,
+    implies: ["data_explorer.run"],
+  )
 
   add_to_class(:guardian, :group_and_user_can_access_query?) do |group, query|
     return false if !current_user

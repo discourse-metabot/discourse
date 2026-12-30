@@ -11,6 +11,7 @@ import {
 import { adminRedirectTarget } from "discourse/admin/lib/admin-redirects";
 import { loadAdminFeatureData } from "discourse/lib/admin-ia-plugin-features";
 import { setAdminIaRouter } from "discourse/lib/admin-ia-routes";
+import { opensAdmin } from "discourse/lib/opens-admin";
 import DiscourseRoute from "discourse/routes/discourse";
 import { PLATFORM_KEY_MODIFIER } from "discourse/services/keyboard-shortcuts";
 import { i18n } from "discourse-i18n";
@@ -30,7 +31,7 @@ export default class AdminRoute extends DiscourseRoute {
   #tabChosenByKeyboard = false;
 
   get #usesNewNavigation() {
-    return this.currentUser?.staff;
+    return opensAdmin(this.currentUser);
   }
 
   // A feature's tab opens before its page has loaded.
@@ -52,7 +53,7 @@ export default class AdminRoute extends DiscourseRoute {
   }
 
   activate() {
-    if (this.#usesNewNavigation) {
+    if (this.currentUser?.staff) {
       this.adminFeaturesFavorites.load();
     }
     this.router.on("routeWillChange", this, this.noteTabFocus);

@@ -6,11 +6,23 @@ module DiscourseDataExplorer
 
     before_action :set_group, only: %i[group_reports_index group_reports_show group_reports_run]
     before_action :set_query, only: %i[group_reports_show group_reports_run show public_run]
-    before_action :ensure_admin
+    before_action :ensure_can_manage_queries
 
     skip_before_action :check_xhr, only: %i[show group_reports_run run public_run]
-    skip_before_action :ensure_admin,
-                       only: %i[group_reports_index group_reports_show group_reports_run public_run]
+    # People whose role lets them run reports list, open and run those.
+    skip_before_action :ensure_can_manage_queries,
+                       only: %i[
+                         index
+                         show
+                         tags
+                         run
+                         group_reports_index
+                         group_reports_show
+                         group_reports_run
+                         public_run
+                       ]
+    before_action :ensure_can_run_queries, only: %i[index show tags run]
+    after_action :log_managed_queries, only: %i[create update destroy preview]
 
     INDEX_LIMIT = 50
 
@@ -26,6 +38,8 @@ module DiscourseDataExplorer
       order_direction = params[:ascending] == "true" ? :asc : :desc
 
       base_scope = DiscourseDataExplorer::Query.where(hidden: false).includes(:groups, :tags, :user)
+      allowed_ids = delegated_query_ids
+      base_scope = base_scope.where(id: allowed_ids) if allowed_ids
 
       if order_column == "username"
         base_scope =
@@ -52,6 +66,7 @@ module DiscourseDataExplorer
 
       unpersisted_defaults =
         DiscourseDataExplorer::Query.unpersisted_defaults(search: filter, tags: tag_names)
+      unpersisted_defaults.select! { allowed_ids.include?(_1.id) } if allowed_ids
 
       total_rows = persisted_count + unpersisted_defaults.size
 
@@ -68,7 +83,7 @@ module DiscourseDataExplorer
 
       json = serialize_data(queries, QuerySerializer, root: "queries")
       json["total_rows_queries"] = total_rows
-      json["extras"] = { "tags" => DiscourseDataExplorer::Query.available_tags }
+      json["extras"] = { "tags" => visible_tags }
 
       if next_offset < persisted_count || more_defaults
         load_more_params = { offset: next_offset }
@@ -87,6 +102,8 @@ module DiscourseDataExplorer
 
     def show
       check_xhr unless params[:export]
+      # An export is the query's SQL.
+      raise Discourse::InvalidAccess if params[:export] && !guardian.can_manage_queries?
 
       if params[:export]
         response.headers["Content-Disposition"] = "attachment; filename=#{@query.slug}.dcquery.json"
@@ -111,7 +128,7 @@ module DiscourseDataExplorer
     end
 
     def tags
-      render json: Query.available_tags, root: false
+      render json: visible_tags, root: false
     end
 
     def group_reports_index
@@ -273,9 +290,12 @@ module DiscourseDataExplorer
       rate_limit_query_runs!
 
       query = Query.find(params[:id].to_i)
+      raise Discourse::NotFound if !guardian.user_can_access_query?(query)
       query.record_run!
+      guardian.log_collaborator_use("data_explorer.run", query)
 
-      explain = params[:explain] == "true"
+      # A query plan gives the SQL away.
+      explain = params[:explain] == "true" && guardian.can_manage_queries?
       return run_download(query, explain:) if params[:download]
 
       check_xhr
@@ -297,6 +317,30 @@ module DiscourseDataExplorer
     end
 
     private
+
+    def ensure_can_manage_queries
+      raise Discourse::InvalidAccess if !guardian.can_manage_queries?
+    end
+
+    def ensure_can_run_queries
+      return if guardian.can_manage_queries?
+      raise Discourse::InvalidAccess if !guardian.has_collaborator_permission?("data_explorer.run")
+    end
+
+    def log_managed_queries
+      guardian.log_collaborator_use("data_explorer.manage") if response.successful?
+    end
+
+    # nil when the user can run every query.
+    def delegated_query_ids
+      return if guardian.can_manage_queries?
+      current_user.collaborator_grants.target_ids("data_explorer.run")
+    end
+
+    # Tags also name reports a limited role leaves out.
+    def visible_tags
+      delegated_query_ids ? [] : Query.available_tags
+    end
 
     def create_params
       params.require(:query).permit(:name, :description, :sql, tags: [], group_ids: []).to_h

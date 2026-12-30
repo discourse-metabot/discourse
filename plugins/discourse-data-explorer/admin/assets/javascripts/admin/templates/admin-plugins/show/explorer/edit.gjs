@@ -37,7 +37,8 @@ const PaneSeparator = <template>
 
 export default class QueriesEdit extends Component {
   get showDestroyQuery() {
-    return this.args.controller.model?.id > -1;
+    const { canManage, model } = this.args.controller;
+    return canManage && model?.id > -1;
   }
 
   <template>
@@ -97,7 +98,7 @@ export default class QueriesEdit extends Component {
           <div class="desc">{{@controller.model.description}}</div>
         {{/if}}
 
-        {{#unless @controller.model.destroyed}}
+        {{#if (and @controller.canManage (not @controller.model.destroyed))}}
           <AdminConfigAreaCard
             class="query-edit__details"
             @heading="explorer.query_details"
@@ -150,9 +151,11 @@ export default class QueriesEdit extends Component {
               </div>
             </:content>
           </AdminConfigAreaCard>
-        {{/unless}}
+        {{/if}}
 
-        {{#if (eq @controller.mode "ai")}}
+        {{#if (not @controller.canManage)}}
+          {{! Someone who can only run it doesn't get its SQL. }}
+        {{else if (eq @controller.mode "ai")}}
           <QueryAiPrompt
             @disabled={{@controller.aiGenerating}}
             @generating={{@controller.aiGenerating}}
@@ -210,7 +213,7 @@ export default class QueriesEdit extends Component {
           </div>
         {{/if}}
 
-        {{#if @controller.model.is_default}}
+        {{#if (and @controller.canManage @controller.model.is_default)}}
           <div class="default-query-notice alert alert-info">{{i18n
               "explorer.default_query_notice"
             }}</div>
@@ -276,7 +279,7 @@ export default class QueriesEdit extends Component {
           {{/if}}
           <QueryResultDownloadButtons
             @content={{unless @controller.previewing @controller.results}}
-            @includeQueryExport={{true}}
+            @includeQueryExport={{@controller.canManage}}
             @query={{@controller.model}}
           />
 

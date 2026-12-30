@@ -249,6 +249,8 @@ register_html_builder("server:before-head-close", &event_schema_markup)
 register_html_builder("server:before-head-close-crawler", &event_schema_markup)
 
 after_initialize do
+  register_collaborator_permission("events.create")
+
   reloadable_patch { UserOption.prepend DiscourseEvents::UserOptionExtension }
   register_editable_user_option(:event_reminder_preference)
   add_to_serializer(:user_option, :event_reminder_preference) { object.event_reminder_preference }

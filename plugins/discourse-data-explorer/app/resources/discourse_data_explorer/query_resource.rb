@@ -4,7 +4,12 @@ module DiscourseDataExplorer
   class QueryResource < JsonApiKit::Resource
     namespace "data-explorer"
 
-    scope { Query.where(hidden: false).includes(:tags) }
+    scope do |guardian|
+      queries = Query.where(hidden: false).includes(:tags)
+      next queries if guardian.can_manage_queries?
+      ids = guardian.user&.collaborator_grants&.target_ids("data_explorer.run")
+      ids ? queries.where(id: ids) : queries
+    end
 
     attribute :name, :string, writable: true
     attribute :description, :string, writable: true
@@ -12,7 +17,7 @@ module DiscourseDataExplorer
     attribute :last_run_at
     attribute(:tags, :array, writable: true) { it.tag_names }
     attribute(:automatic_tags) { Query.automatic_tag_names(it.id) }
-    attribute :sql, :string, writable: true, readable: :is_admin?.to_proc
+    attribute :sql, :string, writable: true, readable: :can_manage_queries?.to_proc
     attribute(:param_info) { it.params.uniq(&:identifier).map(&:to_hash) }
     attribute(:is_default) { it.id.negative? }
 

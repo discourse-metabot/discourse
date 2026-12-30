@@ -1,0 +1,53 @@
+// Spike: roles, the people who have them, and a role's form.
+.admin-roles-list__permissions {
+  margin: 0;
+  list-style: none;
+
+  li {
+    padding-block: var(--space-half, 0.125rem);
+  }
+}
+
+.admin-roles-list__full-trust {
+  width: fit-content;
+}
+
+.admin-roles-list__people {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.admin-collaborators__count {
+  color: var(--primary-high);
+}
+
+.admin-collaborators-list__person {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.admin-collaborators-list__usage {
+  display: block;
+  color: var(--primary-medium);
+  font-size: var(--font-down-1);
+}
+
+.admin-role-form__feature {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.admin-role-form__scope {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-inline-start: var(--space-6);
+}
+
+// Names of reports and workflows, which are longer than the tags these hold
+// elsewhere.
+.admin-role-form__scope .d-multi-select-trigger__selection-label {
+  max-width: 24em;
+}

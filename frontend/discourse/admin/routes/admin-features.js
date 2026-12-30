@@ -2,4 +2,5 @@ import AdminNewNavigationRoute from "discourse/admin/lib/admin-new-navigation-ro
 
 export default class AdminFeaturesRoute extends AdminNewNavigationRoute {
   allowModerators = true;
+  allowCollaborators = true;
 }

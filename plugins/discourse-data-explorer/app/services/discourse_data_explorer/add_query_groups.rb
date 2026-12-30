@@ -24,7 +24,7 @@ module DiscourseDataExplorer
     private
 
     def can_add_query_groups(guardian:)
-      guardian.is_admin?
+      guardian.can_manage_queries?
     end
 
     def fetch_query(params:)

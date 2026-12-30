@@ -9,11 +9,13 @@ import discourseDebounce from "discourse/lib/debounce";
 import { bind } from "discourse/lib/decorators";
 import { INPUT_DELAY } from "discourse/lib/environment";
 import getURL from "discourse/lib/get-url";
+import { hasCollaboratorPermission } from "discourse/lib/opens-admin";
 import { applyQueryParams } from "discourse/lib/url";
 import { i18n } from "discourse-i18n";
 import { findQueries } from "discourse/plugins/discourse-data-explorer/discourse/data/builders/queries";
 
 export default class PluginsExplorerController extends Controller {
+  @service currentUser;
   @service dialog;
   @service router;
   // eslint-disable-next-line discourse/no-unused-services
@@ -36,6 +38,13 @@ export default class PluginsExplorerController extends Controller {
   acceptedImportFileTypes = ["application/json"];
   #latestQueryRequest;
   _currentFilter = "";
+
+  get canManage() {
+    return (
+      this.currentUser.admin ||
+      hasCollaboratorPermission(this.currentUser, "data_explorer.manage")
+    );
+  }
 
   get fetchParams() {
     return {

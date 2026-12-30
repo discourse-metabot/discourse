@@ -25,6 +25,16 @@ features:
     route_models:
     - discourse-workflows
     plugin: discourse-workflows
+  # What people with a role to run some workflows see instead of the tabs that
+  # build them.
+  - id: run
+    icon: play
+    delegated_only: true
+    permissions: [workflows.run]
+    route: adminPlugins.show.discourse-workflows-run
+    route_models:
+    - discourse-workflows
+    plugin: discourse-workflows
   - id: variables
     icon: code
     route: adminPlugins.show.discourse-workflows-variables

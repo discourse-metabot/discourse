@@ -24,6 +24,31 @@ RSpec.describe DiscourseEvents::Events::GuardianExtensions do
     SiteSetting.discourse_post_event_allowed_on_groups = allowed_group.id
   end
 
+  describe "the events.create permission of a collaborator role" do
+    before do
+      SiteSetting.discourse_post_event_allowed_on_groups = ""
+      Jobs.run_immediately!
+    end
+
+    it "lets people with the role create events, and records the use" do
+      raw = %([event start="2030-06-05 18:00" timezone="UTC"]\n[/event])
+      author = Fabricate(:user, trust_level: TrustLevel[2], refresh_auto_groups: true)
+      expect(author.guardian.can_create_discourse_post_event?).to eq(false)
+
+      role = CollaboratorRole.new(name: "Events")
+      role.permissions.build(permission: "events.create")
+      role.assignments.build(user: author)
+      role.save!
+      author = User.find(author.id)
+
+      post = PostCreator.create!(author, title: "The summer community meetup", raw:)
+      expect(DiscourseEvents::Events::Event.exists?(post.id)).to eq(true)
+      expect(CollaboratorPermissionUse.where(user: author).pluck(:permission)).to eq(
+        ["events.create"],
+      )
+    end
+  end
+
   describe "#can_create_discourse_post_event?" do
     it "allows staff, members of an allowed group, and everyone when configured" do
       expect(Fabricate(:admin).guardian.can_create_discourse_post_event?).to eq(true)

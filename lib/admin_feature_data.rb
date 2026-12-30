@@ -19,13 +19,15 @@
 module AdminFeatureData
   def self.as_json(guardian = nil)
     plugins = Discourse.plugins_sorted_by_name(enabled_only: false)
-    data =
+    full, admins =
       if Rails.env.local?
-        build(plugins)
+        with_admins_copy(build(plugins))
       else
-        (@full_json ||= {})[[I18n.locale, plugins.map(&:name)]] ||= frozen(build(plugins))
+        (@full_json ||= {})[[I18n.locale, plugins.map(&:name)]] ||= with_admins_copy(
+          frozen(build(plugins)),
+        )
       end
-    guardian.nil? || guardian.is_admin? ? data : for_moderators(data)
+    guardian.nil? || guardian.is_admin? ? admins : without_admin_pages(full, guardian)
   end
 
   # Frozen through and through, as a copy: what it shares with the YAML and
@@ -180,23 +182,50 @@ module AdminFeatureData
     list + pending.map(&:last)
   end
 
-  def self.for_moderators(data)
+  def self.with_admins_copy(data)
+    [data, for_admins(data)]
+  end
+
+  # A tab with `delegated_only` is a simpler page for people who have its
+  # `permissions` through a role. Admins have the whole feature.
+  def self.for_admins(data)
+    features =
+      data["adminIa"]["features"].map do |feature|
+        tabs = feature["tabs"]
+        next feature if tabs.nil? || tabs.none? { _1["delegatedOnly"] }
+        feature.merge("tabs" => tabs.reject { _1["delegatedOnly"] })
+      end
+    data.merge("adminIa" => data["adminIa"].merge("features" => features))
+  end
+
+  # What moderators see, and the tabs whose `permissions` the user's roles give
+  # them. Those are marked `moderator` too: that's how the client tells what
+  # someone who isn't an admin can open.
+  def self.without_admin_pages(data, guardian)
     overviews = data["adminFeatures"]["moderatorOverviews"]
+    delegated = ->(tab) { tab["permissions"]&.any? { guardian.has_collaborator_permission?(_1) } }
     moderator_tab = ->(item_id, tab) do
+      next true if delegated.(tab)
+      next false if !guardian.is_staff?
       tab["overview"] ? overviews.include?(item_id) : tab["moderator"]
     end
     features =
       data["adminIa"]["features"].filter_map do |feature|
         item = feature["item"]
         tabs = (feature["tabs"] || []).select { moderator_tab.(item["id"], _1) }
-        feature.merge("tabs" => tabs) if item["moderator"] || tabs.any?
+        next if tabs.none? && !(guardian.is_staff? && item["moderator"])
+        if tabs.any?(&delegated)
+          tabs = tabs.map { delegated.(_1) ? _1.merge("moderator" => true) : _1 }
+          item = item.merge("moderator" => true)
+        end
+        feature.merge("item" => item, "tabs" => tabs)
       end
 
     without_admin_only = ->(redirects) { redirects.reject { _1["admin_only"] } }
     data.merge(
       "adminIa" =>
         data["adminIa"].merge(
-          "pages" => data["adminIa"]["pages"].select { _1["moderator"] },
+          "pages" => data["adminIa"]["pages"].select { guardian.is_staff? && _1["moderator"] },
           "features" => features,
           "redirects" => without_admin_only.(data["adminIa"]["redirects"]),
         ),
@@ -229,7 +258,9 @@ module AdminFeatureData
   end
   private_class_method :build,
                        :frozen,
-                       :for_moderators,
+                       :for_admins,
+                       :with_admins_copy,
+                       :without_admin_pages,
                        :declared,
                        :plugin_sections,
                        :with_settings_plugins,

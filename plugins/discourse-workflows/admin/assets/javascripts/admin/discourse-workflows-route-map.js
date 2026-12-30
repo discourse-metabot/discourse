@@ -20,6 +20,7 @@ export default {
         this.route("versions");
       });
     });
+    this.route("discourse-workflows-run", { path: "run" });
     this.route("discourse-workflows-templates", { path: "templates" });
     this.route("discourse-workflows-variables", { path: "variables" });
     this.route("discourse-workflows-credentials", { path: "credentials" });

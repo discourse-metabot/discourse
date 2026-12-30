@@ -289,6 +289,11 @@ module ApplicationHelper
     current_user.try(:moderator?)
   end
 
+  # Spike: staff, and people whose roles give them some admin pages.
+  def opens_admin?
+    staff? || guardian.is_collaborator?
+  end
+
   def staff?
     current_user.try(:staff?)
   end
@@ -1214,6 +1219,7 @@ module ApplicationHelper
       user_color_scheme_id: user_scheme_id || -1,
       user_dark_scheme_id: user_dark_scheme_id || -1,
       is_staff: staff?,
+      opens_admin: opens_admin?,
     }
 
     if Rails.env.development?

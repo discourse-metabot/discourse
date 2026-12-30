@@ -103,6 +103,8 @@ class User < ActiveRecord::Base
   has_many :sidebar_sections, dependent: :destroy
   has_many :admin_page_visits, dependent: :delete_all
   has_many :admin_favorite_pages, dependent: :delete_all
+  has_many :collaborator_role_assignments, dependent: :delete_all
+  has_many :collaborator_permission_uses, dependent: :delete_all
   has_many :user_histories, foreign_key: :target_user_id
   has_one :user_status, dependent: :destroy
 
@@ -635,6 +637,10 @@ class User < ActiveRecord::Base
 
   def self.find_by_username(username)
     find_by(username_lower: normalize_username(username))
+  end
+
+  def collaborator_grants
+    @collaborator_grants ||= CollaboratorPermissions::Grants.new(self)
   end
 
   def in_any_groups?(group_ids)

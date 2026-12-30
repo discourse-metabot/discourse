@@ -54,7 +54,10 @@ module DiscourseEvents
           image: raw_event[:image],
           post:,
         )&.id
-        event.update_with_params(attributes)
+        created = event.new_record?
+        saved = event.update_with_params(attributes)
+        post.user&.guardian&.log_collaborator_use("events.create") if created && event.persisted?
+        saved
       end
 
       def schedule_topic_bump(event:)

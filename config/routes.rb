@@ -176,6 +176,19 @@ Discourse::Application.routes.draw do
         format: false,
         constraints: AdminRedirects::Constraint.new
 
+    # The same app for people whose roles give them some of its pages; the
+    # map they get has only those (AdminFeatureData).
+    scope "/admin", constraints: CollaboratorConstraint.new do
+      get "" => "admin/collaborators#index"
+      get "menu" => "admin/collaborators#index"
+      get "features/registry" => "admin/collaborators#registry"
+      get "features/:id(/*path)" => "admin/collaborators#index",
+          :constraints => CollaboratorConstraint.new(html: true),
+          :format => false
+      get "plugins" => "admin/collaborators#plugins"
+      get "plugins/:plugin_id" => "admin/collaborators#plugin"
+    end
+
     namespace :admin, constraints: StaffConstraint.new do
       get "" => "admin#index"
       get "search" => "search#index"
@@ -197,6 +210,14 @@ Discourse::Application.routes.draw do
       get "features/:id" => "staff#index", :constraints => staff_html
       get "features/:id/*path" => "staff#index", :constraints => staff_html, :format => false
       get "schema/:setting_name" => "admin#index"
+
+      scope constraints: AdminConstraint.new do
+        get "collaborator-roles" => "collaborator_roles#index"
+        post "collaborator-roles" => "collaborator_roles#create"
+        get "collaborator-roles/targets" => "collaborator_roles#targets"
+        put "collaborator-roles/:id" => "collaborator_roles#update"
+        delete "collaborator-roles/:id" => "collaborator_roles#destroy"
+      end
 
       get "plugins" => "plugins#index"
       get "plugins/:plugin_id" => "plugins#show"

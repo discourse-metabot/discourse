@@ -205,6 +205,14 @@ export default function () {
       path: "/features/embed-on-your-site/hosts/:id",
       resetNamespace: true,
     });
+    this.route("adminRoleNew", {
+      path: "/features/roles/roles/new",
+      resetNamespace: true,
+    });
+    this.route("adminRole", {
+      path: "/features/roles/roles/:role_id",
+      resetNamespace: true,
+    });
     this.route("adminApiKeyNew", {
       path: "/features/api-keys/api-keys/new",
       resetNamespace: true,

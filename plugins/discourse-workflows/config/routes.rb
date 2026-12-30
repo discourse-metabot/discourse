@@ -1,6 +1,13 @@
 # frozen_string_literal: true
 
 DiscourseWorkflows::Engine.routes.draw do
+  # Running what a role delegates; everything else is for admins.
+  scope "/admin/plugins/discourse-workflows",
+        constraints: CollaboratorConstraint.new(permission: "workflows.run") do
+    get "/run" => "delegated_runs#index"
+    post "/run/:id" => "delegated_runs#create", :constraints => { id: /\d+/ }
+  end
+
   scope "/admin/plugins/discourse-workflows",
         as: "admin_discourse_workflows",
         constraints: AdminConstraint.new do

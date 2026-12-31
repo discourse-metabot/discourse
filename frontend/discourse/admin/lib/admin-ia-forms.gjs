@@ -205,10 +205,15 @@ const ADMIN_IA_FORMS = {
       "uses_default",
     ],
   },
-  "roles/roles": { component: AdminFeatureRoles, embedsPage: true },
+  "roles/roles": {
+    component: AdminFeatureRoles,
+    embedsPage: true,
+    clears: ["asc", "filter", "order", "permission"],
+  },
   "roles/collaborators": {
     component: AdminFeatureCollaborators,
     embedsPage: true,
+    clears: ["asc", "filter", "order", "permission", "role"],
   },
   "backups/backups": { component: backups("backups"), embedsPage: true },
   "backups/logs": { component: backups("logs"), embedsPage: true },

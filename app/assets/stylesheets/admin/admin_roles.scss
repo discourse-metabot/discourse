@@ -1,53 +1,126 @@
-// Spike: roles, the people who have them, and a role's form.
-.admin-roles-list__permissions {
-  margin: 0;
-  list-style: none;
-
-  li {
-    padding-block: var(--space-half, 0.125rem);
-  }
-}
-
-.admin-roles-list__full-trust {
-  width: fit-content;
-}
-
-.admin-roles-list__people {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-
+// Spike: roles, the people who have them, and a role's pages.
 .admin-collaborators__count {
+  margin-block: var(--space-2);
   color: var(--primary-high);
 }
 
-.admin-collaborators-list__person {
-  display: inline-flex;
+.admin-collaborator-cell {
+  display: flex;
   align-items: center;
   gap: var(--space-2);
+
+  &__names {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  // The avatar already keeps the name off the cell's edge.
+  .d-table__cell.--overview & .d-table__overview-name {
+    max-width: none;
+  }
 }
 
-.admin-collaborators-list__usage {
-  display: block;
+.admin-collaborator__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-block: var(--space-4);
+}
+
+.admin-collaborator__username {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.admin-collaborator__name,
+.admin-collaborator__limit {
   color: var(--primary-medium);
+}
+
+.admin-collaborator__user {
+  margin-inline-start: auto;
+}
+
+.admin-collaborator__roles {
+  margin: 0;
+  list-style: none;
+}
+
+.admin-collaborator__limit {
+  display: block;
   font-size: var(--font-down-1);
 }
 
-.admin-role-form__feature {
+.admin-role-people__add {
+  display: flex;
+  gap: var(--space-2);
+  max-width: 40em;
+  margin-block: var(--space-4);
+
+  .email-group-user-chooser {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.admin-role-form {
+  margin-top: var(--space-4);
+}
+
+// A role's permissions as a dense list: a row each, under their feature's name.
+.admin-role-permissions {
   box-sizing: border-box;
   width: 100%;
-}
+  border: 1px solid var(--content-border-color);
+  border-radius: var(--d-border-radius);
 
-.admin-role-form__scope {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin-inline-start: var(--space-6);
-}
+  &__feature {
+    margin: 0;
+    padding: var(--space-1) var(--space-3);
+    background: var(--primary-very-low);
+    font-size: var(--font-down-1);
+  }
 
-// Names of reports and workflows, which are longer than the tags these hold
-// elsewhere.
-.admin-role-form__scope .d-multi-select-trigger__selection-label {
-  max-width: 24em;
+  &__row {
+    display: grid;
+    grid-template-columns: 13em minmax(0, 1fr) 20em;
+    gap: var(--space-1) var(--space-4);
+    align-items: start;
+    padding: var(--space-2) var(--space-3);
+    border-top: 1px solid var(--content-border-color);
+
+    @media screen and (width < 64rem) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  &__description {
+    color: var(--primary-medium);
+    font-size: var(--font-down-1);
+    line-height: var(--line-height-large);
+  }
+
+  &__warning {
+    color: var(--danger);
+  }
+
+  &__scope {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  * + &__feature {
+    border-top: 1px solid var(--content-border-color);
+  }
+
+  // Names of reports and workflows, which are longer than the tags these hold
+  // elsewhere.
+  .d-multi-select-trigger__selection-label {
+    max-width: 14em;
+  }
 }

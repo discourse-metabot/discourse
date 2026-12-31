@@ -1,28 +1,50 @@
 import Component from "@glimmer/component";
 import { tracked } from "@glimmer/tracking";
 import { action } from "@ember/object";
+import { LinkTo } from "@ember/routing";
 import { service } from "@ember/service";
 import AdminList from "discourse/admin/components/admin-list";
 import AdminLoadedContent from "discourse/admin/components/admin-loaded-content";
-import { rolePermissionLabel } from "discourse/admin/lib/collaborator-roles";
+import {
+  ListSort,
+  permissionLabel,
+} from "discourse/admin/lib/collaborator-roles";
 import { ajax } from "discourse/lib/ajax";
+import { applyQueryParams } from "discourse/lib/url";
 import DButton from "discourse/ui-kit/d-button";
 import DEmptyState from "discourse/ui-kit/d-empty-state";
+import DFilterControls from "discourse/ui-kit/d-filter-controls";
 import DPageSubheader from "discourse/ui-kit/d-page-subheader";
-import dAgeWithTooltip from "discourse/ui-kit/helpers/d-age-with-tooltip";
-import dAvatar from "discourse/ui-kit/helpers/d-avatar";
+import DTableHeaderToggle from "discourse/ui-kit/d-table-header-toggle";
+import dIcon from "discourse/ui-kit/helpers/d-icon";
 import { i18n } from "discourse-i18n";
 
-const MAX_AVATARS = 5;
-
-// Spike: Roles › Roles, the roles and what each lets people do.
+// Spike: Roles › Roles, the roles and what each lets people do. A
+// permission's tag filters the list to the roles that have it.
 export default class AdminFeatureRoles extends Component {
   @service router;
 
   @tracked data = null;
 
+  sort = new ListSort(this.args.queryParams, this.router);
+
   get isEmpty() {
     return !this.data?.roles.length;
+  }
+
+  get permissionOptions() {
+    return [
+      {
+        value: "all",
+        label: i18n("admin.roles.all_permissions"),
+        filterFn: () => true,
+      },
+      ...this.data.permissions.map(({ id }) => ({
+        value: id,
+        label: permissionLabel(id),
+        filterFn: ({ permissions }) => permissions.some((p) => p.id === id),
+      })),
+    ];
   }
 
   @action
@@ -40,12 +62,12 @@ export default class AdminFeatureRoles extends Component {
     return this.data.permissions.find((p) => p.id === id)?.full_trust;
   }
 
-  firstUsers(users) {
-    return users.slice(0, MAX_AVATARS);
-  }
-
-  moreUsers(users) {
-    return users.length > MAX_AVATARS ? `+${users.length - MAX_AVATARS}` : null;
+  @action
+  permissionHref({ id }) {
+    return applyQueryParams(
+      this.router.currentURL || "/admin/features/roles/roles",
+      { permission: id }
+    );
   }
 
   <template>
@@ -68,68 +90,101 @@ export default class AdminFeatureRoles extends Component {
           @title={{i18n "admin.roles.empty_title"}}
         />
       {{else}}
-        <AdminList
-          class="admin-roles-list"
-          @itemKey="id"
-          @items={{this.data.roles}}
-          @rowClass="admin-roles-list__row"
+        <DFilterControls
+          @array={{this.sort.apply this.data.roles}}
+          @dropdownFilterQueryParam="permission"
+          @dropdownOptions={{this.permissionOptions}}
+          @inputPlaceholder={{i18n "admin.roles.search_roles"}}
+          @noResultsMessage={{i18n "admin.roles.no_matching_roles"}}
+          @searchableProps={{array "name" "description"}}
+          @textFilterQueryParam="filter"
         >
-          <:head as |Header|>
-            <Header>{{i18n "admin.roles.role"}}</Header>
-            <Header>{{i18n "admin.roles.lets_people"}}</Header>
-            <Header>{{i18n "admin.roles.people"}}</Header>
-            <Header>{{i18n "admin.roles.last_used"}}</Header>
-            <Header />
-          </:head>
-          <:row as |role cell|>
-            <cell.Overview
-              @about={{role.description}}
-              @model={{role.id}}
-              @name={{role.name}}
-              @route="adminRole"
-            />
-            <cell.Detail @label={{i18n "admin.roles.lets_people"}}>
-              <ul class="admin-roles-list__permissions">
-                {{#each role.permissions as |permission|}}
-                  <li>
-                    {{rolePermissionLabel permission}}
-                    {{#if (this.isFullTrust permission)}}
+          <:content as |roles|>
+            <AdminList
+              class="admin-roles-list"
+              @itemKey="id"
+              @items={{roles}}
+              @rowClass="admin-roles-list__row"
+            >
+              <:head as |Header|>
+                <Header>
+                  <DTableHeaderToggle
+                    @asc={{this.sort.asc}}
+                    @automatic={{true}}
+                    @field="name"
+                    @labelKey="admin.roles.role"
+                    @onToggle={{this.sort.toggle}}
+                    @order={{this.sort.order}}
+                  />
+                </Header>
+                <Header>
+                  <DTableHeaderToggle
+                    @asc={{this.sort.asc}}
+                    @automatic={{true}}
+                    @field="people"
+                    @labelKey="admin.roles.people"
+                    @onToggle={{this.sort.toggle}}
+                    @order={{this.sort.order}}
+                  />
+                </Header>
+                <Header />
+              </:head>
+              <:row as |role cell|>
+                <cell.Overview
+                  @about={{role.description}}
+                  @model={{role.id}}
+                  @name={{role.name}}
+                  @route="adminRole"
+                >
+                  <:badges>
+                    {{#each role.permissions as |permission|}}
                       <cell.Badge
-                        class="admin-roles-list__full-trust"
-                        title={{i18n "admin.roles.form.full_trust"}}
-                      >{{i18n "admin.roles.full_trust_badge"}}</cell.Badge>
-                    {{/if}}
-                  </li>
-                {{/each}}
-              </ul>
-            </cell.Detail>
-            <cell.Detail @label={{i18n "admin.roles.people"}}>
-              <span class="admin-roles-list__people">
-                {{#each (this.firstUsers role.users) as |user|}}
-                  {{dAvatar user imageSize="tiny"}}
-                {{else}}
-                  –
-                {{/each}}
-                {{this.moreUsers role.users}}
-              </span>
-            </cell.Detail>
-            <cell.Detail @label={{i18n "admin.roles.last_used"}}>
-              {{#if role.last_used_at}}
-                {{dAgeWithTooltip role.last_used_at format="medium"}}
-              {{else}}
-                {{i18n "admin.roles.never"}}
-              {{/if}}
-            </cell.Detail>
-            <cell.Controls>
-              <DButton
-                class="btn-default btn-small admin-roles-list__edit"
-                @label="admin.roles.edit"
-                @route="adminRole"
-                @routeModels={{role.id}}
-              />
-            </cell.Controls>
-          </:row>
-        </AdminList>
+                        class="admin-roles-list__permission"
+                        data-permission={{permission.id}}
+                        title={{i18n
+                          (if
+                            (this.isFullTrust permission)
+                            "admin.roles.filter_by_full_trust"
+                            "admin.roles.filter_by_permission"
+                          )
+                        }}
+                        @href={{this.permissionHref permission}}
+                      >
+                        {{#if (this.isFullTrust permission)}}
+                          {{dIcon "triangle-exclamation"}}
+                        {{/if}}
+                        {{permissionLabel permission.id}}
+                      </cell.Badge>
+                    {{/each}}
+                  </:badges>
+                </cell.Overview>
+                <cell.Detail
+                  class="admin-roles-list__people"
+                  @label={{i18n "admin.roles.people"}}
+                >
+                  {{#if role.user_count}}
+                    <LinkTo
+                      title={{i18n "admin.roles.show_people" role=role.name}}
+                      @models={{array "roles" "collaborators"}}
+                      @query={{hash role=role.id}}
+                      @route="adminFeatures.item.tab"
+                    >{{role.user_count}}</LinkTo>
+                  {{else}}
+                    0
+                  {{/if}}
+                </cell.Detail>
+                <cell.Controls>
+                  <DButton
+                    class="btn-default btn-small admin-roles-list__edit"
+                    @label="admin.roles.edit"
+                    @route="adminRole"
+                    @routeModels={{role.id}}
+                  />
+                </cell.Controls>
+              </:row>
+            </AdminList>
+          </:content>
+        </DFilterControls>
       {{/if}}
     </AdminLoadedContent>
   </template>

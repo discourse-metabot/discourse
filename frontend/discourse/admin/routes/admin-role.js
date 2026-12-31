@@ -6,8 +6,14 @@ export default class AdminRoleRoute extends DiscourseRoute {
   @service router;
 
   async model({ role_id }) {
-    const { permissions, roles } = await ajax("/admin/collaborator-roles.json");
-    return { permissions, role: roles.find(({ id }) => id === +role_id) };
+    const { permissions, roles, collaborators } = await ajax(
+      "/admin/collaborator-roles.json"
+    );
+    return {
+      permissions,
+      collaborators,
+      role: roles.find(({ id }) => id === +role_id),
+    };
   }
 
   afterModel({ role }) {

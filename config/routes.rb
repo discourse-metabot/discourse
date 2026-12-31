@@ -216,6 +216,7 @@ Discourse::Application.routes.draw do
         post "collaborator-roles" => "collaborator_roles#create"
         get "collaborator-roles/targets" => "collaborator_roles#targets"
         put "collaborator-roles/:id" => "collaborator_roles#update"
+        put "collaborator-roles/:id/people" => "collaborator_roles#people"
         delete "collaborator-roles/:id" => "collaborator_roles#destroy"
       end
 

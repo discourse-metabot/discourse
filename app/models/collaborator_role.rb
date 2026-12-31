@@ -13,4 +13,25 @@ class CollaboratorRole < ActiveRecord::Base
   validates :description, length: { maximum: 500 }
 
   before_validation { self.name = name&.strip }
+
+  # What the staff action log keeps of a role.
+  def log_details
+    {
+      name:,
+      description:,
+      permissions: permissions.order(:permission).to_h { [_1.permission, _1.target_ids || "all"] },
+      people: users.order(:username_lower).pluck(:username),
+    }
+  end
+
+  def log_change(actor, before)
+    after = reload.log_details
+    return if after == before
+    StaffActionLogger.new(actor).log_custom(
+      before ? "update_collaborator_role" : "create_collaborator_role",
+      subject: name,
+      previous_value: before.to_json,
+      new_value: after.to_json,
+    )
+  end
 end

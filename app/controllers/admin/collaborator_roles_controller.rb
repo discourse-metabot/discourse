@@ -12,7 +12,7 @@ class Admin::CollaboratorRolesController < Admin::AdminController
 
     render json: {
              permissions: CollaboratorPermissions.all.map(&:as_json),
-             roles: roles.map { role_json(_1, usage) },
+             roles: roles.map { role_json(_1) },
              collaborators: users.map { collaborator_json(_1, roles, usage) },
            }
   end
@@ -25,17 +25,30 @@ class Admin::CollaboratorRolesController < Admin::AdminController
     save(params: role_params.merge(id: params[:id]))
   end
 
+  def people
+    CollaboratorRoles::UpdatePeople.call(service_params) do
+      on_success { render json: success_json }
+      on_failed_contract { |contract| render_json_error(contract) }
+      on_failed_policy(:current_user_is_admin) { raise Discourse::InvalidAccess }
+      on_failed_policy(:all_users_found) do
+        render_json_error(I18n.t("collaborator_roles.errors.unknown_people"))
+      end
+      on_model_not_found(:role) { raise Discourse::NotFound }
+      on_failure { render json: failed_json, status: :unprocessable_entity }
+    end
+  end
+
   def destroy
     role = CollaboratorRole.includes(:users).find_by(id: params[:id])
     raise Discourse::NotFound if role.nil?
 
     CollaboratorRole.transaction do
-      people = role.users.map(&:username)
+      previous = role.log_details
       role.destroy!
       StaffActionLogger.new(current_user).log_custom(
         "delete_collaborator_role",
         subject: role.name,
-        previous_value: { name: role.name, people: }.to_json,
+        previous_value: previous.to_json,
       )
     end
     render json: success_json
@@ -55,9 +68,6 @@ class Admin::CollaboratorRolesController < Admin::AdminController
       on_success { |role:| render json: { role: { id: role.id, name: role.name } } }
       on_failed_contract { |contract| render_json_error(contract) }
       on_failed_policy(:current_user_is_admin) { raise Discourse::InvalidAccess }
-      on_failed_policy(:all_users_found) do
-        render_json_error(I18n.t("collaborator_roles.errors.unknown_people"))
-      end
       on_failed_policy(:permissions_known) { raise Discourse::InvalidParameters.new(:permissions) }
       on_model_not_found(:role) { raise Discourse::NotFound }
       on_model_errors(:role) { |role| render_json_error(role) }
@@ -67,29 +77,17 @@ class Admin::CollaboratorRolesController < Admin::AdminController
 
   def role_params
     permitted =
-      params.require(:role).permit(
-        :name,
-        :description,
-        usernames: [],
-        permissions: [:id, { target_ids: [] }],
-      )
+      params.require(:role).permit(:name, :description, permissions: [:id, { target_ids: [] }])
     permitted.to_h.deep_symbolize_keys
   end
 
-  def role_json(role, usage)
-    permissions = role.permissions.map(&:permission)
+  def role_json(role)
     {
       id: role.id,
       name: role.name,
       description: role.description,
       permissions: role.permissions.filter_map { permission_json(_1) },
-      users: serialize_data(role.users.sort_by(&:username_lower), BasicUserSerializer),
-      last_used_at:
-        role
-          .users
-          .flat_map { (usage[_1.id] || {}).slice(*permissions).values }
-          .pluck(:last_used_at)
-          .max,
+      user_count: role.users.size,
     }
   end
 
@@ -97,32 +95,44 @@ class Admin::CollaboratorRolesController < Admin::AdminController
     permission = CollaboratorPermissions.find(row.permission)
     return if permission.nil?
     limited = permission.targets && row.target_ids
-    { id: row.permission, targets: limited && permission.targets.named(row.target_ids) }
+    {
+      id: row.permission,
+      targets: limited && permission.targets.named(row.target_ids).sort_by { _1[:name].downcase },
+    }
   end
 
   def collaborator_json(user, roles, usage)
     own = roles.select { _1.users.include?(user) }
-    granted = own.flat_map { |role| role.permissions.map(&:permission) }
-    granted =
-      CollaboratorPermissions
-        .all
-        .select { |permission| granted.include?(permission.id) }
-        .flat_map { [_1.id, *_1.implies] }
-        .uniq
     used = usage[user.id] || {}
     {
       user: serialize_data(user, BasicUserSerializer, root: false),
       staff: user.staff?,
       roles: own.map { { id: _1.id, name: _1.name } },
       permissions:
-        granted.map do |id|
+        CollaboratorPermissions.all.filter_map do |permission|
+          id = permission.id
+          granted_by = own.filter_map { granted_by_json(_1, id) }
+          next if granted_by.none?
           {
             id:,
+            granted_by:,
             last_used_at: used.dig(id, :last_used_at),
             recent_uses: used.dig(id, :recent_uses).to_i,
           }
         end,
       last_used_at: used.values.pluck(:last_used_at).max,
     }
+  end
+
+  # How a role gives a permission: itself, for all records or some, or through
+  # another one that includes it.
+  def granted_by_json(role, id)
+    rows =
+      role.permissions.select do |row|
+        row.permission == id || CollaboratorPermissions.find(row.permission)&.implies&.include?(id)
+      end
+    return if rows.none?
+    own_row = rows.first if rows.one? && rows.first.permission == id
+    { id: role.id, name: role.name, targets: own_row && permission_json(own_row)[:targets] }
   end
 end

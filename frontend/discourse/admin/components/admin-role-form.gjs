@@ -2,29 +2,30 @@ import Component from "@glimmer/component";
 import { cached } from "@glimmer/tracking";
 import { action } from "@ember/object";
 import { service } from "@ember/service";
-import AdminConfigAreaCard from "discourse/admin/components/admin-config-area-card";
 import {
   permissionDescription,
   permissionLabel,
+  permissionsByFeature,
 } from "discourse/admin/lib/collaborator-roles";
-import BackButton from "discourse/components/back-button";
 import Form from "discourse/components/form";
 import { ajax } from "discourse/lib/ajax";
 import { popupAjaxError } from "discourse/lib/ajax-error";
-import EmailGroupUserChooser from "discourse/select-kit/components/email-group-user-chooser";
-import DButton from "discourse/ui-kit/d-button";
 import DMultiSelect from "discourse/ui-kit/d-multi-select";
+import dIcon from "discourse/ui-kit/helpers/d-icon";
+import DSelect from "discourse/ui-kit/select/d-select";
 import { i18n } from "discourse-i18n";
 
 // FormKit reads dots in a field's name as a path.
 const key = (id, suffix = "") => `${id.replace(".", "__")}${suffix}`;
 const value = (data, id, suffix) => data[key(id, suffix)];
+const ids = (records) => records.map(({ id }) => id);
 
-// Spike: a role: what it lets people do, limited to some records when the
-// permission can be, and who has it.
+// Spike: a role's name and what it lets people do, each permission a row,
+// limited to some records when it can be. Who has it is on its own page
+// (AdminRolePeople), where a new role goes next.
 export default class AdminRoleForm extends Component {
-  @service dialog;
   @service router;
+  @service siteSettings;
   @service toasts;
 
   @cached
@@ -33,7 +34,6 @@ export default class AdminRoleForm extends Component {
     const data = {
       name: role?.name ?? "",
       description: role?.description ?? "",
-      usernames: role?.users.map((user) => user.username) ?? [],
     };
     for (const { id } of permissions) {
       const held = role?.permissions.find((permission) => permission.id === id);
@@ -45,10 +45,13 @@ export default class AdminRoleForm extends Component {
   }
 
   get features() {
-    const features = Map.groupBy(this.args.permissions, (p) => p.feature);
-    return [...features].map(([id, permissions]) => ({
-      name: i18n(`admin.roles.features.${id}`),
-      permissions,
+    return permissionsByFeature(this.args.permissions);
+  }
+
+  get scopeOptions() {
+    return ["all", "some"].map((id) => ({
+      id,
+      name: i18n(`admin.roles.form.${id}`),
     }));
   }
 
@@ -60,24 +63,34 @@ export default class AdminRoleForm extends Component {
   }
 
   @action
+  async loadTargetOptions(permission, term) {
+    return { options: await this.loadTargets(permission, term) };
+  }
+
+  // The form holds records, for the names; the select gives ids first.
+  @action
+  setTargets(field, _ids, records) {
+    field.set(records);
+  }
+
+  @action
   async save(data) {
     const { role, permissions } = this.args;
     const payload = {
       name: data.name,
       description: data.description,
-      usernames: data.usernames,
       permissions: permissions
         .filter(({ id }) => value(data, id))
         .map(({ id, scopable }) => ({
           id,
           target_ids:
             scopable && value(data, id, "_scope") === "some"
-              ? value(data, id, "_targets").map((target) => target.id)
+              ? ids(value(data, id, "_targets"))
               : null,
         })),
     };
     try {
-      await ajax(
+      const { role: saved } = await ajax(
         role
           ? `/admin/collaborator-roles/${role.id}.json`
           : "/admin/collaborator-roles.json",
@@ -91,36 +104,15 @@ export default class AdminRoleForm extends Component {
         duration: "short",
         data: { message: i18n("admin.roles.saved") },
       });
-      this.router.transitionTo("adminFeatures.item.tab", "roles", "roles");
+      role
+        ? this.router.refresh("adminRole")
+        : this.router.transitionTo("adminRole.people", saved.id);
     } catch (error) {
       popupAjaxError(error);
     }
   }
 
-  @action
-  destroy() {
-    const { role } = this.args;
-    this.dialog.deleteConfirm({
-      message: i18n("admin.roles.delete_confirm", { name: role.name }),
-      didConfirm: async () => {
-        try {
-          await ajax(`/admin/collaborator-roles/${role.id}.json`, {
-            type: "DELETE",
-          });
-          this.router.transitionTo("adminFeatures.item.tab", "roles", "roles");
-        } catch (error) {
-          popupAjaxError(error);
-        }
-      },
-    });
-  }
-
   <template>
-    <BackButton
-      @label="admin.roles.back"
-      @models={{array "roles" "roles"}}
-      @route="adminFeatures.item.tab"
-    />
     <Form
       class="admin-role-form"
       @data={{this.formData}}
@@ -151,13 +143,14 @@ export default class AdminRoleForm extends Component {
       </form.Field>
 
       <form.Section @title={{i18n "admin.roles.form.permissions"}}>
-        {{#each this.features as |feature|}}
-          <AdminConfigAreaCard
-            class="admin-role-form__feature"
-            @translatedHeading={{feature.name}}
-          >
-            <:content>
-              {{#each feature.permissions as |permission|}}
+        <div class="admin-role-permissions">
+          {{#each this.features as |feature|}}
+            <h4 class="admin-role-permissions__feature">{{feature.name}}</h4>
+            {{#each feature.permissions as |permission|}}
+              <div
+                class="admin-role-permissions__row"
+                data-permission={{permission.id}}
+              >
                 <form.Field
                   @format="full"
                   @name={{key permission.id}}
@@ -165,45 +158,64 @@ export default class AdminRoleForm extends Component {
                   @type="checkbox"
                   as |field|
                 >
-                  <field.Control>{{permissionDescription
-                      permission.id
-                    }}</field.Control>
+                  <field.Control
+                    aria-describedby={{key permission.id "_description"}}
+                  />
                 </form.Field>
-                {{#if (value data permission.id)}}
-                  {{#if permission.full_trust}}
-                    <form.Alert @icon="triangle-exclamation" @type="warning">
+                <div
+                  class="admin-role-permissions__description"
+                  id={{key permission.id "_description"}}
+                >
+                  {{permissionDescription permission.id}}
+                  {{#if (and permission.full_trust (value data permission.id))}}
+                    <div class="admin-role-permissions__warning" role="alert">
+                      {{dIcon "triangle-exclamation"}}
                       {{i18n "admin.roles.form.full_trust"}}
-                    </form.Alert>
+                    </div>
                   {{/if}}
-                  {{#if permission.scopable}}
-                    <div class="admin-role-form__scope">
+                </div>
+                {{#if (and permission.scopable (value data permission.id))}}
+                  <div class="admin-role-permissions__scope">
+                    <form.Field
+                      @format="full"
+                      @name={{key permission.id "_scope"}}
+                      @showTitle={{false}}
+                      @title={{i18n "admin.roles.form.scope"}}
+                      @type="select"
+                      @validation="required"
+                      as |field|
+                    >
+                      <field.Control
+                        @includeNone={{false}}
+                        @options={{this.scopeOptions}}
+                        @variant="static"
+                      />
+                    </form.Field>
+                    {{#if (eq (value data permission.id "_scope") "some")}}
                       <form.Field
                         @format="full"
-                        @name={{key permission.id "_scope"}}
-                        @title={{i18n "admin.roles.form.scope"}}
-                        @type="radio-group"
+                        @name={{key permission.id "_targets"}}
+                        @showTitle={{false}}
+                        @title={{i18n "admin.roles.form.some"}}
+                        @type="custom"
+                        @validation="required"
                         as |field|
                       >
-                        <field.Control as |group|>
-                          <group.Radio @value="all">{{i18n
-                              "admin.roles.form.all"
-                            }}</group.Radio>
-                          <group.Radio @value="some">{{i18n
-                              "admin.roles.form.some"
-                            }}</group.Radio>
-                        </field.Control>
-                      </form.Field>
-                      {{#if (eq (value data permission.id "_scope") "some")}}
-                        <form.Field
-                          @format="full"
-                          @name={{key permission.id "_targets"}}
-                          @showTitle={{false}}
-                          @title={{i18n "admin.roles.form.some"}}
-                          @type="custom"
-                          @validation="required"
-                          as |field|
-                        >
-                          <field.Control>
+                        <field.Control>
+                          {{! TODO (select-kit-replacement-cleanup): Remove the legacy branch after rollout. }}
+                          {{#if this.siteSettings.enable_new_select_controls}}
+                            <DSelect
+                              @load={{fn this.loadTargetOptions permission.id}}
+                              @multiple={{true}}
+                              @onChange={{fn this.setTargets field}}
+                              @texts={{hash
+                                ariaLabel=(i18n "admin.roles.form.some")
+                                placeholder=(i18n "admin.roles.form.choose")
+                              }}
+                              @value={{ids field.value}}
+                              @valueRecords={{field.value}}
+                            />
+                          {{else}}
                             <DMultiSelect
                               @label={{i18n "admin.roles.form.choose"}}
                               @loadFn={{fn this.loadTargets permission.id}}
@@ -215,49 +227,22 @@ export default class AdminRoleForm extends Component {
                               >{{target.name}}</:selection>
                               <:result as |target|>{{target.name}}</:result>
                             </DMultiSelect>
-                          </field.Control>
-                        </form.Field>
-                      {{/if}}
-                    </div>
-                  {{/if}}
+                          {{/if}}
+                        </field.Control>
+                      </form.Field>
+                    {{/if}}
+                  </div>
                 {{/if}}
-              {{/each}}
-            </:content>
-          </AdminConfigAreaCard>
-        {{/each}}
+              </div>
+            {{/each}}
+          {{/each}}
+        </div>
       </form.Section>
 
-      <form.Field
-        @description={{i18n "admin.roles.form.people_description"}}
-        @format="large"
-        @name="usernames"
-        @title={{i18n "admin.roles.form.people"}}
-        @type="custom"
-        as |field|
-      >
-        <field.Control>
-          <EmailGroupUserChooser
-            @onChange={{field.set}}
-            @options={{hash
-              filterPlaceholder="admin.roles.form.people_placeholder"
-              includeGroups=false
-              maximum=500
-            }}
-            @value={{field.value}}
-          />
-        </field.Control>
-      </form.Field>
-
       <form.Actions>
-        <form.Submit @label="admin.roles.save" />
-        {{#if @role}}
-          <DButton
-            class="btn-danger admin-role-form__delete"
-            @action={{this.destroy}}
-            @icon="trash-can"
-            @label="admin.roles.delete"
-          />
-        {{/if}}
+        <form.Submit
+          @label={{if @role "admin.roles.save" "admin.roles.create"}}
+        />
       </form.Actions>
     </Form>
   </template>

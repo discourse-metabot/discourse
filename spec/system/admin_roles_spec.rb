@@ -51,18 +51,20 @@ describe "Admin | Roles" do
     form.field("name").fill_in("Reporting")
     form.field("description").fill_in("The analytics team's monthly numbers")
     form.field("data_explorer__run").toggle
-    find("input[name='data_explorer__run_scope'][value='some']").click
-    find(".admin-role-form__scope .d-multi-select-trigger").click
+    form.field("data_explorer__run_scope").select("some")
+    find(".admin-role-permissions__scope .d-multi-select-trigger").click
     find(".d-multi-select-content .d-multi-select__result", text: "Monthly active members").click
     find(".d-multi-select-content .d-multi-select__result", text: "Unanswered questions").click
     send_keys(:escape)
-    people = PageObjects::Components::SelectKit.new(".admin-role-form .email-group-user-chooser")
+    form.submit
+    people =
+      PageObjects::Components::SelectKit.new(".admin-role-people__add .email-group-user-chooser")
     people.expand
     people.search("ana_analyst")
     people.select_row_by_value("ana_analyst")
     people.collapse
-    form.submit
-    expect(page).to have_css(".admin-roles-list__row", text: "Reporting")
+    find(".admin-role-people__add-button").click
+    expect(page).to have_css(".admin-role-people__row", text: "ana_analyst")
 
     builders =
       CollaboratorRole.create!(
@@ -101,15 +103,18 @@ describe "Admin | Roles" do
     expect(toasts).to have_success("“Send the weekly digest” started")
 
     sign_in(admin)
-    visit("/admin/features/roles/collaborators")
-    expect(page).to have_css(".admin-collaborators__count", text: "3 people have a role")
-    expect(page).to have_css(
-      ".admin-collaborators-list__row",
-      text: "used once in the last 30 days",
-    )
     visit("/admin/features/roles/roles")
     expect(page).to have_css(".admin-roles-list__row", count: 3)
+    find(".admin-roles-list__permission", text: "Run reports").click
+    expect(page).to have_css(".admin-roles-list__row", count: 1)
+    find(".admin-roles-list__row", text: "Reporting").find(".admin-roles-list__people a").click
+    expect(page).to have_css(".admin-collaborators-list__row", count: 1)
+    click_link("ana_analyst")
+    expect(page).to have_css(
+      ".admin-collaborator__permission",
+      text: /Run reports.*Only Monthly active members, Unanswered questions.*Used once/m,
+    )
     visit("/admin/features/roles/roles/#{builders.id}")
-    expect(page).to have_css(".admin-role-form .form-kit__alert, .admin-role-form .alert")
+    expect(page).to have_css(".admin-role-permissions__warning")
   end
 end

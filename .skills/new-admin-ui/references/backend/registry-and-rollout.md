@@ -34,6 +34,7 @@ On `dev/admin-roles-spike` an admin can give someone who isn't staff a role with
 - A tab with `permissions: [...]` in `admin_features.yml` is listed for whoever has one of them through a role. `delegated_only: true` hides it from admins: use it when role holders get a simpler page than the full feature (Workflows' Run tab).
 - `AdminFeatureData.without_admin_pages` trims the map for them, as for moderators, and marks their tabs `moderator`. Listing a tab grants nothing: check the permission in its endpoints with `guardian.has_collaborator_permission?`.
 - `CollaboratorConstraint` routes `/admin`, features and plugin pages to `Admin::CollaboratorsController` for role holders who aren't staff. Every other admin URL stays a 404.
+- Roles and People are filtered lists with their state in the URL (`?role=`, `?permission=`). A role's permissions and its people are separate pages with separate endpoints: `CollaboratorRoles::Save` and `CollaboratorRoles::UpdatePeople`. A new permission needs a name and a description under `admin.roles.permissions`.
 - On the client use `opensAdmin(currentUser)` for "can enter the admin". `currentUser.staff` and `currentUser.admin` checks in plugin pages each need a look when a feature becomes delegable.
 
 ## Extract browsing history to the rollout

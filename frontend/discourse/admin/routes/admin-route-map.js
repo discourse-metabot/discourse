@@ -209,8 +209,15 @@ export default function () {
       path: "/features/roles/roles/new",
       resetNamespace: true,
     });
-    this.route("adminRole", {
-      path: "/features/roles/roles/:role_id",
+    this.route(
+      "adminRole",
+      { path: "/features/roles/roles/:role_id", resetNamespace: true },
+      function () {
+        this.route("people");
+      }
+    );
+    this.route("adminCollaborator", {
+      path: "/features/roles/collaborators/:username",
       resetNamespace: true,
     });
     this.route("adminApiKeyNew", {

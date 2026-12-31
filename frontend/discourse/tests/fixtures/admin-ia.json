@@ -1435,6 +1435,9 @@
         },
         {
           "id": "collaborators",
+          "details": [
+            "adminCollaborator"
+          ],
           "hasSettings": false
         }
       ]

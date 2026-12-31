@@ -42,6 +42,7 @@ export default class AdminFeaturesItemTabController extends Controller {
   @tracked outdated = null;
   @tracked overridden = null;
   @tracked period = null;
+  @tracked permission = null;
   @tracked priority = null;
   @tracked q = null;
   @tracked range = null;
@@ -49,6 +50,7 @@ export default class AdminFeaturesItemTabController extends Controller {
   @tracked repoName = null;
   @tracked repoUrl = null;
   @tracked reviewed_by = null;
+  @tracked role = null;
   @tracked score_type = null;
   @tracked scrollTo = null;
   @tracked searchType = null;
@@ -104,6 +106,7 @@ export default class AdminFeaturesItemTabController extends Controller {
     "outdated",
     "overridden",
     "period",
+    "permission",
     "priority",
     "q",
     "range",
@@ -111,6 +114,7 @@ export default class AdminFeaturesItemTabController extends Controller {
     "repoName",
     "repoUrl",
     "reviewed_by",
+    "role",
     "score_type",
     "scrollTo",
     "searchType",

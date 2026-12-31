@@ -801,6 +801,8 @@ features:
           - adminRole
           - adminRoleNew
       - id: collaborators
+        details:
+          - adminCollaborator
   - section: members
     item:
       id: invites

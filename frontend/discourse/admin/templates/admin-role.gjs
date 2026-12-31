@@ -1,10 +1,9 @@
 import AdminDetailPage from "discourse/admin/components/admin-detail-page";
-import AdminRoleForm from "discourse/admin/components/admin-role-form";
+import AdminRoleHeader from "discourse/admin/components/admin-role-header";
 
 export default <template>
   <AdminDetailPage @className="admin-role">
-    {{#each (array @model) key="@identity" as |model|}}
-      <AdminRoleForm @permissions={{model.permissions}} @role={{model.role}} />
-    {{/each}}
+    <AdminRoleHeader @role={{@model.role}} />
+    {{outlet}}
   </AdminDetailPage>
 </template>

@@ -34,16 +34,12 @@ RSpec.describe Admin::CollaboratorRolesController do
 
   after { DiscoursePluginRegistry._raw_collaborator_permissions.reject! { _1[:plugin] == plugin } }
 
-  def create_role(name:, permissions:, usernames: [])
-    post "/admin/collaborator-roles.json",
-         params: {
-           role: {
-             name:,
-             usernames:,
-             permissions:,
-           },
-         },
-         as: :json
+  def create_role(name:, permissions:)
+    post "/admin/collaborator-roles.json", params: { role: { name:, permissions: } }, as: :json
+  end
+
+  def change_people(id, **people)
+    put "/admin/collaborator-roles/#{id}/people.json", params: people, as: :json
   end
 
   it "is for admins only, whatever their roles" do
@@ -58,18 +54,18 @@ RSpec.describe Admin::CollaboratorRolesController do
       expect(response.status).to eq(404)
       create_role(name: "Mine", permissions: [])
       expect(response.status).to eq(404)
+      change_people(role.id, add: [user.username])
+      expect(response.status).to eq(404)
     end
   end
 
   it "creates, lists, updates and deletes a role" do
     sign_in(admin)
-    create_role(
-      name: "Reporting",
-      usernames: %w[alice bob],
-      permissions: [{ id: "things.run", target_ids: [2] }],
-    )
+    create_role(name: "Reporting", permissions: [{ id: "things.run", target_ids: [2] }])
     expect(response.status).to eq(200), response.body
     id = response.parsed_body.dig("role", "id")
+    change_people(id, add: %w[alice Bob])
+    expect(response.status).to eq(200), response.body
     CollaboratorPermissionUse.log(alice, "things.run")
     CollaboratorPermissionUse.log(alice, "things.run")
 
@@ -78,19 +74,24 @@ RSpec.describe Admin::CollaboratorRolesController do
     expect(json["roles"].sole).to include(
       "name" => "Reporting",
       "permissions" => [{ "id" => "things.run", "targets" => [{ "id" => 2, "name" => "Two" }] }],
+      "user_count" => 2,
     )
     expect(json["collaborators"].map { _1.dig("user", "username") }).to eq(%w[alice bob])
     expect(json["collaborators"].map { _1.dig("permissions", 0, "recent_uses") }).to eq([2, 0])
+    expect(json["collaborators"].first["permissions"].sole["granted_by"]).to eq(
+      [{ "id" => id, "name" => "Reporting", "targets" => [{ "id" => 2, "name" => "Two" }] }],
+    )
 
     put "/admin/collaborator-roles/#{id}.json",
         params: {
           role: {
             name: "Reports",
-            usernames: ["bob"],
             permissions: [{ id: "things.manage" }],
           },
         },
         as: :json
+    expect(response.status).to eq(200)
+    change_people(id, remove: ["alice"])
     expect(response.status).to eq(200)
     expect(Guardian.new(alice.reload).has_collaborator_permission?("things.run")).to eq(false)
     expect(Guardian.new(bob).has_collaborator_permission?("things.run")).to eq(true)
@@ -100,16 +101,19 @@ RSpec.describe Admin::CollaboratorRolesController do
     expect(User.find(bob.id).collaborator_grants.ids).to be_empty
     expect(
       UserHistory.where(acting_user: admin).where("custom_type LIKE '%collaborator_role'").count,
-    ).to eq(3)
+    ).to eq(5)
   end
 
   it "refuses permissions and people it doesn't know" do
     sign_in(admin)
     create_role(name: "Nope", permissions: [{ id: "site.everything" }])
     expect(response.status).to eq(400)
-    create_role(name: "Nope", usernames: ["nobody_here"], permissions: [])
-    expect(response.status).to eq(422)
     expect(CollaboratorRole.count).to eq(0)
+
+    role = CollaboratorRole.create!(name: "Reporting")
+    change_people(role.id, add: %w[alice nobody_here])
+    expect(response.status).to eq(422)
+    expect(role.users).to be_empty
   end
 
   it "adds up roles, and grants nothing once the targets or the plugin are gone" do

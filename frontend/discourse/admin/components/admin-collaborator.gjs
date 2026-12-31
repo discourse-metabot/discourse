@@ -10,12 +10,22 @@ import { i18n } from "discourse-i18n";
 const usage = ({ recent_uses: count }) =>
   count ? i18n("admin.roles.used", { count }) : i18n("admin.roles.not_used");
 
-// The records a role limits a permission to, by name.
-const limit = ({ targets }) =>
-  targets &&
-  (targets.length
-    ? targets.map(({ name }) => name).join(", ")
-    : i18n("admin.roles.limited_to_none"));
+// What a role limits a permission to, by name.
+const limit = (permission, { scope, targets }) => {
+  if (!targets) {
+    return;
+  }
+  const names = targets.map(({ name }) => name).join(", ");
+  if (scope && scope !== "some") {
+    return i18n(
+      `admin.roles.permissions.${permission}.scopes.${scope}_limit${names ? "_and" : ""}`,
+      { names }
+    );
+  }
+  return i18n("admin.roles.limited_to", {
+    names: names || i18n("admin.roles.limited_to_none"),
+  });
+};
 
 // Spike: one person's roles, what they add up to and how much of it they use.
 const AdminCollaborator = <template>
@@ -75,12 +85,9 @@ const AdminCollaborator = <template>
                 @model={{role.id}}
                 @route="adminRole"
               >{{role.name}}</LinkTo>
-              {{#let (limit role) as |names|}}
-                {{#if names}}
-                  <span class="admin-collaborator__limit">{{i18n
-                      "admin.roles.limited_to"
-                      names=names
-                    }}</span>
+              {{#let (limit permission.id role) as |text|}}
+                {{#if text}}
+                  <span class="admin-collaborator__limit">{{text}}</span>
                 {{/if}}
               {{/let}}
             </li>

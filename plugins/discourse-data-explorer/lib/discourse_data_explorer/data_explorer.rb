@@ -74,12 +74,16 @@ module DiscourseDataExplorer
         return { error: e, duration_nanos: 0 }
       end
 
-      time_start, time_end, explain, err, result = nil
+      time_end, explain, err, result = nil
+      time_start = Time.now
       begin
         ActiveRecord::Base.connection.transaction do
+          access =
+            opts[:current_user] && TableAccess.for_running(opts[:current_user].guardian, query)
+
           # Setting transaction to read only prevents shoot-in-foot actions like SELECT FOR UPDATE
           # see test 'doesn't allow you to modify the database #1'
-          DB.exec "SET TRANSACTION READ ONLY"
+          DB.exec "SET TRANSACTION READ ONLY" if access.nil?
           # Set a statement timeout so we can't tie up the server
           DB.exec "SET LOCAL statement_timeout = 10000"
 
@@ -96,6 +100,11 @@ module DiscourseDataExplorer
             ) SELECT * FROM query
             LIMIT #{opts[:limit] || SiteSetting.data_explorer_query_result_limit}
           SQL
+
+          if access
+            access.check!(sql, binds)
+            DB.exec "SET TRANSACTION READ ONLY"
+          end
 
           time_start = Time.now
 
@@ -129,6 +138,27 @@ module DiscourseDataExplorer
         explain: explain,
         params_full: values,
       }
+    end
+
+    # Raises ValidationError when `guardian`'s roles don't let their SQL read what
+    # this query does. Anyone it's then shared with gets its results.
+    def self.check_table_access!(query, guardian:)
+      access = TableAccess.for(guardian)
+      return if access.nil? || query.sql.blank?
+      if query.sql.include?(";")
+        raise ValidationError.new(I18n.t("js.errors.explorer.no_semicolons"))
+      end
+
+      values =
+        begin
+          query.cast_params({}, current_user: guardian.user)
+        rescue ValidationError
+          query.params.to_h { [_1.identifier, nil] }
+        end
+      sql, binds = rewrite_to_binds(strip_comments(query.sql), values, bind_oid_hints(query))
+      access.check!("WITH query AS (\n#{sql}\n) SELECT * FROM query", binds)
+    rescue PG::Error => e
+      raise ValidationError.new(e.message)
     end
 
     # Walk the SQL once with PostgreSQL's own lexical rules, yielding each span
@@ -368,6 +398,8 @@ module DiscourseDataExplorer
     end
 
     def self.add_extra_data(pg_result, guardian:)
+      # Names and excerpts of what ids refer to are read here, not by the SQL.
+      access = guardian && TableAccess.for(guardian)
       needed_classes = {}
       ret = {}
       col_map = {}
@@ -389,6 +421,7 @@ module DiscourseDataExplorer
 
         column_nums.each { |col_n| col_map[col_n] = cls }
         next if support_info[:ignore]
+        next if access && !access.table?(support_info[:class].table_name)
 
         ids = Set.new
         column_nums.each { |col_n| ids.merge(pg_result.column_values(col_n)) }

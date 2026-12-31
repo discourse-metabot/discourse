@@ -58,11 +58,6 @@ export default class AdminFeatureRoles extends Component {
   }
 
   @action
-  isFullTrust({ id }) {
-    return this.data.permissions.find((p) => p.id === id)?.full_trust;
-  }
-
-  @action
   permissionHref({ id }) {
     return applyQueryParams(
       this.router.currentURL || "/admin/features/roles/roles",
@@ -143,14 +138,14 @@ export default class AdminFeatureRoles extends Component {
                         data-permission={{permission.id}}
                         title={{i18n
                           (if
-                            (this.isFullTrust permission)
+                            permission.full_trust
                             "admin.roles.filter_by_full_trust"
                             "admin.roles.filter_by_permission"
                           )
                         }}
                         @href={{this.permissionHref permission}}
                       >
-                        {{#if (this.isFullTrust permission)}}
+                        {{#if permission.full_trust}}
                           {{dIcon "triangle-exclamation"}}
                         {{/if}}
                         {{permissionLabel permission.id}}

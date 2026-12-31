@@ -3,6 +3,7 @@ import { module, test } from "qunit";
 import AdminCollaborator from "discourse/admin/components/admin-collaborator";
 import AdminFeatureCollaborators from "discourse/admin/components/admin-feature-collaborators";
 import AdminFeatureRoles from "discourse/admin/components/admin-feature-roles";
+import AdminRoleForm from "discourse/admin/components/admin-role-form";
 import AdminRolePeople from "discourse/admin/components/admin-role-people";
 import { setupRenderingTest } from "discourse/tests/helpers/component-test";
 import pretender, { response } from "discourse/tests/helpers/create-pretender";
@@ -11,7 +12,8 @@ const RUN = { id: "data_explorer.run", feature: "data_explorer" };
 const BUILD = {
   id: "data_explorer.manage",
   feature: "data_explorer",
-  full_trust: true,
+  scopable: true,
+  scopes: ["standard", "some", "all"],
 };
 
 const user = (id, username) => ({ id, username, avatar_template: "/a.png" });
@@ -50,7 +52,7 @@ function stubRoles() {
         {
           id: 2,
           name: "Data team",
-          permissions: [{ id: BUILD.id }],
+          permissions: [{ id: BUILD.id, scope: "all", full_trust: true }],
           user_count: 1,
         },
         {
@@ -150,6 +152,46 @@ module("Integration | Component | AdminFeatureRoles", function (hooks) {
     const row = `[data-item-id='${RUN.id}']`;
     assert.dom(row).includesText("Run reports").includesText("Used 3 times");
     assert.dom(`${row} .admin-collaborator__limit`).hasText("Only Signups");
+  });
+
+  test("limits the tables reports can read, and warns about some", async function (assert) {
+    pretender.put("/admin/collaborator-roles/2.json", (request) => {
+      const { permissions } = JSON.parse(request.requestBody).role;
+      assert.step(JSON.stringify(permissions));
+      return response({ role: { id: 2, name: "Data team" } });
+    });
+    this.owner.lookup("service:router").refresh = () => {};
+    const emails = { id: "user_emails", name: "user_emails", sensitive: true };
+    const role = {
+      id: 2,
+      name: "Data team",
+      permissions: [{ id: BUILD.id, scope: "standard", targets: [emails] }],
+    };
+    const permissions = [BUILD];
+
+    await render(
+      <template>
+        <AdminRoleForm @permissions={{permissions}} @role={{role}} />
+      </template>
+    );
+    const scope = ".admin-role-permissions__scope select";
+    const warning = ".admin-role-permissions__warning";
+    assert.dom(scope).hasValue("standard");
+    assert.dom(".admin-role-permissions__hint").includesText("Leaves out");
+    assert.dom(warning).includesText("user_emails");
+    await click(".form-kit__button[type='submit']");
+
+    await select(scope, "all");
+    assert.dom(warning).includesText("Treat people with this as admins");
+    assert.dom(".admin-role-permissions__hint").doesNotExist();
+    await click(".form-kit__button[type='submit']");
+
+    assert.verifySteps([
+      JSON.stringify([
+        { id: BUILD.id, scope: "standard", target_ids: ["user_emails"] },
+      ]),
+      JSON.stringify([{ id: BUILD.id, scope: "all", target_ids: null }]),
+    ]);
   });
 
   test("takes a role away from someone", async function (assert) {

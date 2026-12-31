@@ -56,9 +56,11 @@ class Admin::CollaboratorRolesController < Admin::AdminController
 
   # The records a permission can be limited to.
   def targets
-    targets = CollaboratorPermissions.find(params.require(:permission))&.targets
-    raise Discourse::NotFound if targets.nil?
-    render json: { targets: targets.search(params[:term].to_s.strip).first(MAX_TARGETS) }
+    permission = CollaboratorPermissions.find(params.require(:permission))
+    raise Discourse::NotFound if permission&.targets.nil?
+    options = permission.custom_scopes? ? { scope: params[:scope] } : {}
+    found = permission.targets.search(params[:term].to_s.strip, **options)
+    render json: { targets: found.first(permission.custom_scopes? ? found.size : MAX_TARGETS) }
   end
 
   private
@@ -77,7 +79,11 @@ class Admin::CollaboratorRolesController < Admin::AdminController
 
   def role_params
     permitted =
-      params.require(:role).permit(:name, :description, permissions: [:id, { target_ids: [] }])
+      params.require(:role).permit(
+        :name,
+        :description,
+        permissions: [:id, :scope, { target_ids: [] }],
+      )
     permitted.to_h.deep_symbolize_keys
   end
 
@@ -94,10 +100,13 @@ class Admin::CollaboratorRolesController < Admin::AdminController
   def permission_json(row)
     permission = CollaboratorPermissions.find(row.permission)
     return if permission.nil?
-    limited = permission.targets && row.target_ids
+    scope = permission.scope_of(row)
+    targets = permission.targets&.named(permission.targets_of(row)) if scope != "all"
     {
       id: row.permission,
-      targets: limited && permission.targets.named(row.target_ids).sort_by { _1[:name].downcase },
+      scope:,
+      targets: targets&.sort_by { _1[:name].downcase },
+      full_trust: permission.full_trust_in?(row),
     }
   end
 
@@ -133,6 +142,7 @@ class Admin::CollaboratorRolesController < Admin::AdminController
       end
     return if rows.none?
     own_row = rows.first if rows.one? && rows.first.permission == id
-    { id: role.id, name: role.name, targets: own_row && permission_json(own_row)[:targets] }
+    own = own_row && permission_json(own_row)
+    { id: role.id, name: role.name, scope: own&.dig(:scope), targets: own&.dig(:targets) }
   end
 end

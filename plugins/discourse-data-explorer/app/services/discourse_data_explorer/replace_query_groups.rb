@@ -18,6 +18,7 @@ module DiscourseDataExplorer
 
     transaction do
       model :query, :lock_query
+      policy :tables_allowed, class_name: Policy::TablesAllowed
       step :replace_group_access
     end
 

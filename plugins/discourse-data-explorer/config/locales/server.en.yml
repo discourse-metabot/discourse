@@ -72,6 +72,10 @@ en:
       error_no_sql_returned: "AI did not return a valid SQL query. Please try again or write the query manually."
     errors:
       query_execution_failed: "The query could not be run."
+      columns_off_limits: "Your role can't read these columns: %{names}. List the columns you need instead of using *."
+      functions_off_limits: "Your role can't use these functions: %{names}"
+      tables_off_limits: "Your role can't read these tables: %{names}"
+      whole_rows_off_limits: "List the columns you need. Some columns of these tables are hidden from your role: %{names}"
       tags_contain_comma: "cannot contain commas"
       tags_exceed_count: "are limited to %{max} per query, not counting automatic tags"
       tags_exceed_length: "are limited to %{max} characters each"

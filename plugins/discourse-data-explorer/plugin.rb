@@ -206,12 +206,20 @@ after_initialize do
     "data_explorer.run",
     targets: DiscourseDataExplorer::DelegableQueries,
   )
-  # Its SQL reads any table, secrets included.
+  # With every table its SQL reads secrets too.
   register_collaborator_permission(
     "data_explorer.manage",
-    full_trust: true,
+    targets: DiscourseDataExplorer::TableAccess,
+    scopes: %w[standard some all],
     implies: ["data_explorer.run"],
   )
+
+  # Because of a group or a role that lets them run it, not because they build
+  # reports themselves.
+  add_to_class(:guardian, :report_shared_with_me?) do |query|
+    current_user.collaborator_grants.allow_directly?("data_explorer.run", query) ||
+      query.groups.any? { |group| user_is_a_member_of_group?(group) }
+  end
 
   add_to_class(:guardian, :group_and_user_can_access_query?) do |group, query|
     return false if !current_user

@@ -62,22 +62,88 @@ RSpec.describe "Data Explorer through a role" do
     expect(response.status).to eq(403)
   end
 
-  it "builds reports, whose SQL can read stored secrets" do
-    grant("data_explorer.manage")
+  def preview(sql)
+    post "#{base}/queries/preview.json", params: { sql: }
+    response.parsed_body["rows"] || response.parsed_body["errors"].join
+  end
+
+  def store_secret
     DB.exec(<<~SQL)
       INSERT INTO site_settings (name, data_type, value, created_at, updated_at)
       VALUES ('discourse_connect_secret', 1, 'a-very-secret-secret', NOW(), NOW())
     SQL
+  end
 
-    post "#{base}/queries.json", params: { query: { name: "New", sql: "SELECT 1" } }
+  let(:secret_sql) { "SELECT value FROM site_settings WHERE name = 'discourse_connect_secret'" }
+
+  it "builds reports that can read any table only when a role says so" do
+    store_secret
+    grant("data_explorer.manage")
+    expect(preview(secret_sql)).to include("can't read these tables: site_settings")
+
+    CollaboratorRolePermission.update_all(scope: "standard", target_names: ["site_settings"])
+    expect(preview(secret_sql)).to eq([["a-very-secret-secret"]])
+    expect(preview("SELECT * FROM api_keys")).to include("api_keys")
+
+    CollaboratorRolePermission.update_all(scope: "all", target_names: nil)
+    expect(preview(secret_sql)).to eq([["a-very-secret-secret"]])
+    expect(preview("SELECT count(*) FROM api_keys")).to eq([[0]])
+
+    CollaboratorRolePermission.update_all(scope: "some", target_names: ["topics"])
+    expect(preview("SELECT count(*) FROM topics")).to eq([[0]])
+    expect(preview("SELECT count(*) FROM posts")).to include("posts")
+  end
+
+  it "doesn't let a builder share, or run, a report on tables they can't read" do
+    store_secret
+    secret = Fabricate(:query, name: "Secret", sql: secret_sql)
+    group = Fabricate(:group, users: [user])
+    grant("data_explorer.manage")
+
+    post "#{base}/queries/#{secret.id}/run.json", xhr: true
+    expect(response.parsed_body["errors"].join).to include("site_settings")
+    put "#{base}/queries/#{secret.id}.json",
+        params: {
+          query: {
+            name: "Secret",
+            group_ids: [group.id],
+          },
+        }
+    expect(response.status).to eq(422)
+    expect(secret.reload.groups).to be_empty
+    put "#{base}/queries/#{shared.id}.json", params: { query: { name: "S", sql: secret_sql } }
+    expect(response.parsed_body["errors"].join).to include("site_settings")
+    expect(shared.reload.sql).to eq("SELECT 1 AS one")
+    post "#{base}/queries.json", params: { query: { name: "New", sql: secret_sql } }
+    expect(response.status).to eq(422)
+    expect(DiscourseDataExplorer::Query.exists?(name: "New")).to eq(false)
+
+    post "#{base}/queries.json", params: { query: { name: "New", sql: "SELECT id FROM topics" } }
     expect(response.status).to eq(200)
 
-    # Why this permission is marked `full_trust`.
-    post "#{base}/queries/preview.json",
-         params: {
-           sql: "SELECT value FROM site_settings WHERE name = 'discourse_connect_secret'",
-         }
+    # An admin shared this one with them.
+    Fabricate(:query_group, query: secret, group:)
+    post "#{base}/queries/#{secret.id}/run.json", xhr: true
     expect(response.parsed_body["rows"]).to eq([["a-very-secret-secret"]])
+  end
+
+  it "doesn't look up what ids refer to in tables a builder can't read" do
+    a_post = Fabricate(:post)
+    grant("data_explorer.manage")
+    lookup = { sql: "SELECT #{a_post.id} AS post_id" }
+    post "#{base}/queries/preview.json", params: lookup
+    expect(response.parsed_body["relations"].keys).to include("post")
+    CollaboratorRolePermission.update_all(scope: "some", target_names: ["badges"])
+    post "#{base}/queries/preview.json", params: lookup
+    expect(response.parsed_body["relations"]).to be_empty
+  end
+
+  it "shows a builder only the tables and columns they can read" do
+    grant("data_explorer.manage")
+    get "#{base}/schema.json"
+    schema = response.parsed_body
+    expect(schema.keys).to include("topics", "users").and(exclude("site_settings", "api_keys"))
+    expect(schema["users"].pluck("column_name")).to include("username").and(exclude("ip_address"))
   end
 
   it "opens the admin with only its own pages" do

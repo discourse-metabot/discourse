@@ -58,7 +58,7 @@ export default class AdminPluginsExplorerQueriesDetails extends DiscourseRoute {
     const shouldAutoRun = !!transition.to.queryParams.run;
     const showCachedResult = !!cachedResult && !shouldAutoRun;
     const aiAvailable =
-      controller.canManage &&
+      controller.currentUser.admin &&
       dataExplorerAiQueriesEnabled(this.siteSettings) &&
       !model.model.is_default;
     const defaultMode = aiAvailable ? (rememberedMode() ?? "ai") : "manual";

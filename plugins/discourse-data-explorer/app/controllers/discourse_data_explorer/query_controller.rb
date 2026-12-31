@@ -114,7 +114,7 @@ module DiscourseDataExplorer
 
       json = serialize_data(@query, QueryDetailsSerializer, root: nil)
 
-      unless params[:export]
+      if !params[:export] && !TableAccess.for_running(guardian, @query)
         cached = QueryRunner.cached_result(@query, params[:params], current_user:)
         json[:cached_result] = cached if cached
       end
@@ -186,6 +186,7 @@ module DiscourseDataExplorer
           render_json_error(contract)
         end
         on_failed_policy(:requested_groups_exist) { raise Discourse::NotFound }
+        on_failed_policy(:tables_allowed) { |policy| render_json_error(policy.reason) }
         on_model_errors(:query) { |query| render_json_error(query, type: :record_invalid) }
         on_exceptions(ActiveRecord::RecordInvalid) do |error|
           render_json_error(error, type: :record_invalid, status: 422)
@@ -255,6 +256,7 @@ module DiscourseDataExplorer
         on_model_not_found(:query) { raise Discourse::NotFound }
         on_failed_contract { |contract| render_json_error(contract, type: :record_invalid) }
         on_failed_policy(:requested_groups_exist) { raise Discourse::NotFound }
+        on_failed_policy(:tables_allowed) { |policy| render_json_error(policy.reason) }
         on_exceptions(ActiveRecord::RecordInvalid) do |error|
           render_json_error(error, type: :record_invalid, status: 422)
         end
@@ -272,6 +274,9 @@ module DiscourseDataExplorer
     end
 
     def schema
+      access = TableAccess.for(guardian)
+      return render json: access.schema if access
+
       schema_version = DB.query_single("SELECT max(version) AS tag FROM schema_migrations").first
       if stale?(public: true, etag: schema_version, template: false)
         render json: DataExplorer.schema

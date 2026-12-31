@@ -22,6 +22,7 @@ module DiscourseDataExplorer
     try ActiveRecord::RecordInvalid do
       transaction do
         model :query, :create_query
+        policy :tables_allowed, class_name: Policy::TablesAllowed
         step :record_version
         only_if(:has_tags?) { step :sync_tags }
       end

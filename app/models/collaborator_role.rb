@@ -19,7 +19,7 @@ class CollaboratorRole < ActiveRecord::Base
     {
       name:,
       description:,
-      permissions: permissions.order(:permission).to_h { [_1.permission, _1.target_ids || "all"] },
+      permissions: permissions.order(:permission).to_h { [_1.permission, _1.log_details] },
       people: users.order(:username_lower).pluck(:username),
     }
   end

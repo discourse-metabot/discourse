@@ -115,6 +115,19 @@ describe "Admin | Roles" do
       text: /Run reports.*Only Monthly active members, Unanswered questions.*Used once/m,
     )
     visit("/admin/features/roles/roles/#{builders.id}")
-    expect(page).to have_css(".admin-role-permissions__warning")
+    expect(page).to have_css(".admin-role-permissions__hint", text: "Leaves out secrets")
+    expect(page).to have_no_css(".admin-role-permissions__warning")
+    find(".admin-role-permissions__scope .d-multi-select-trigger").click
+    find(".d-multi-select-content .d-multi-select__result", text: "user_emails").click
+    send_keys(:escape)
+    expect(page).to have_css(".admin-role-permissions__warning", text: "user_emails")
+    form = PageObjects::Components::FormKit.new(".admin-role-form")
+    form.submit
+    expect(toasts).to have_success("Role saved")
+    expect(
+      CollaboratorRolePermission.find_by(permission: "data_explorer.manage"),
+    ).to have_attributes(scope: "standard", target_names: ["user_emails"])
+    form.field("data_explorer__manage_scope").select("all")
+    expect(page).to have_css(".admin-role-permissions__warning", text: "as admins")
   end
 end

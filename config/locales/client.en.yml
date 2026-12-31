@@ -7488,14 +7488,14 @@ en:
         category_notifications: "Change category notification level"
         search_this_category: "Search in %{category}"
         search_this_category_placeholder: "Search inside %{category}..."
-        search_this_category_all: "Search all in %{category} for \"%{query}\""
+        search_this_category_all: 'Search all in %{category} for "%{query}"'
         copy_category_link: "Copy category link"
         new_topic_with_tag: "New topic with #%{tag}"
         tag_notifications: "Change tag notification level"
         edit_tag: "Edit tag"
         search_this_tag: "Search in #%{tag}"
         search_this_tag_placeholder: "Search inside #%{tag}..."
-        search_this_tag_all: "Search all in #%{tag} for \"%{query}\""
+        search_this_tag_all: 'Search all in #%{tag} for "%{query}"'
         copy_tag_link: "Copy tag link"
         new_message: "New personal message"
         go_to_profile: "Go to profile"
@@ -7549,7 +7549,7 @@ en:
         tracking_muted: "Muted"
         search_this_topic: "Search in this topic"
         search_this_topic_placeholder: "Search inside this topic..."
-        search_this_topic_all: "Search all in this topic for \"%{query}\""
+        search_this_topic_all: 'Search all in this topic for "%{query}"'
         post_number_by_user: "Post #%{number} by @%{username}"
         archive_pm: "Archive personal message"
         unarchive_pm: "Move personal message to inbox"
@@ -9988,6 +9988,8 @@ en:
           all: "All, including ones added later"
           some: "Only selected"
           choose: "Choose…"
+          choose_more: "Also allow…"
+          sensitive: "Off by default because it can hold secrets, sign-in data or email addresses: %{names}"
           full_trust: "Treat people with this as admins. It can be used to read anything stored on the site, including personal messages, email addresses and secret keys."
         features:
           data_explorer: "Data Explorer"
@@ -10000,7 +10002,14 @@ en:
               description: "Open reports, run them and download the results. The SQL stays hidden."
             manage:
               name: "Build reports"
-              description: "Write SQL, and create, edit and delete reports."
+              description: "Write SQL, and create, edit and delete reports. Posts from personal messages and private categories can be read too."
+              scopes:
+                standard: "Standard tables"
+                standard_hint: "Leaves out secrets, sign-in data, and email and IP addresses."
+                standard_limit: "Standard tables"
+                standard_limit_and: "Standard tables and %{names}"
+                some: "Only selected tables"
+                all: "Every table"
           workflows:
             run:
               name: "Run workflows"

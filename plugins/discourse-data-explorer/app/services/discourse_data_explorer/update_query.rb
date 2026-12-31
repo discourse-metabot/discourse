@@ -46,6 +46,7 @@ module DiscourseDataExplorer
       transaction do
         model :query, :lock_query
         step :update_query
+        policy :tables_allowed, class_name: Policy::TablesAllowed
         only_if(:definition_changed?) { step :record_version }
         only_if(:groups_provided?) { step :replace_groups }
         only_if(:tags_provided?) { step :sync_tags }

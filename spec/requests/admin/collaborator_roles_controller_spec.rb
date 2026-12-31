@@ -73,13 +73,27 @@ RSpec.describe Admin::CollaboratorRolesController do
     json = response.parsed_body
     expect(json["roles"].sole).to include(
       "name" => "Reporting",
-      "permissions" => [{ "id" => "things.run", "targets" => [{ "id" => 2, "name" => "Two" }] }],
+      "permissions" => [
+        {
+          "id" => "things.run",
+          "scope" => "some",
+          "targets" => [{ "id" => 2, "name" => "Two" }],
+          "full_trust" => false,
+        },
+      ],
       "user_count" => 2,
     )
     expect(json["collaborators"].map { _1.dig("user", "username") }).to eq(%w[alice bob])
     expect(json["collaborators"].map { _1.dig("permissions", 0, "recent_uses") }).to eq([2, 0])
     expect(json["collaborators"].first["permissions"].sole["granted_by"]).to eq(
-      [{ "id" => id, "name" => "Reporting", "targets" => [{ "id" => 2, "name" => "Two" }] }],
+      [
+        {
+          "id" => id,
+          "name" => "Reporting",
+          "scope" => "some",
+          "targets" => [{ "id" => 2, "name" => "Two" }],
+        },
+      ],
     )
 
     put "/admin/collaborator-roles/#{id}.json",

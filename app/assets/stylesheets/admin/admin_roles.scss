@@ -98,7 +98,8 @@
     }
   }
 
-  &__description {
+  &__description,
+  &__hint {
     color: var(--primary-medium);
     font-size: var(--font-down-1);
     line-height: var(--line-height-large);

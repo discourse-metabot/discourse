@@ -39,7 +39,10 @@ class CollaboratorRoles::Save
   end
 
   def permissions_known(params:)
-    params.permissions.all? { CollaboratorPermissions.find(_1[:id]) }
+    params.permissions.all? do |held|
+      permission = CollaboratorPermissions.find(held[:id])
+      permission && (held[:scope].blank? || permission.scopes.include?(held[:scope]))
+    end
   end
 
   def save_role(role:)
@@ -53,14 +56,16 @@ class CollaboratorRoles::Save
     params
       .permissions
       .uniq { _1[:id] }
-      .each do |permission|
-        target_ids = permission[:target_ids]
-        target_ids = nil if CollaboratorPermissions.find(permission[:id]).targets.nil?
-        role.permissions.create!(
-          permission: permission[:id],
-          target_ids: target_ids && Array(target_ids).map(&:to_i).uniq,
-        )
-      end
+      .each { |held| role.permissions.create!(permission: held[:id], **limit(held)) }
+  end
+
+  def limit(held)
+    permission = CollaboratorPermissions.find(held[:id])
+    targets = held[:target_ids]
+    return {} if permission.targets.nil?
+    return { target_ids: targets && Array(targets).map(&:to_i).uniq } if !permission.custom_scopes?
+    scope = held[:scope].presence || permission.scopes.first
+    { scope:, target_names: scope == "all" ? nil : Array(targets).map(&:to_s).uniq }
   end
 
   def log(role:, guardian:)

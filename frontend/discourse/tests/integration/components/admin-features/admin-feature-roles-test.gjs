@@ -114,6 +114,27 @@ module("Integration | Component | AdminFeatureRoles", function (hooks) {
     assert.deepEqual(names(), ["bea"]);
   });
 
+  test("tags people with their roles, then their permissions", async function (assert) {
+    await render(<template><AdminFeatureCollaborators /></template>);
+
+    const role = "[data-role='1']";
+    assert
+      .dom(role)
+      .hasText("Reporting")
+      .hasAttribute("href", /role=1/);
+    assert.dom(`${role} .d-icon-user`).exists();
+    assert
+      .dom(
+        `.admin-collaborators-list__permission[data-permission='${BUILD.id}']`
+      )
+      .exists({ count: 1 })
+      .hasText("Build reports")
+      .hasAttribute("href", /permission=data_explorer\.manage/);
+    assert
+      .dom(".admin-collaborators-list__permission .d-icon")
+      .doesNotExist("only roles have an icon");
+  });
+
   test("sorts people by when they last used a role", async function (assert) {
     await render(<template><AdminFeatureCollaborators /></template>);
 

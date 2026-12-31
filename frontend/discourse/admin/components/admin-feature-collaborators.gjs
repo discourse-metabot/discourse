@@ -16,6 +16,7 @@ import DEmptyState from "discourse/ui-kit/d-empty-state";
 import DFilterControls from "discourse/ui-kit/d-filter-controls";
 import DTableHeaderToggle from "discourse/ui-kit/d-table-header-toggle";
 import dAgeWithTooltip from "discourse/ui-kit/helpers/d-age-with-tooltip";
+import dIcon from "discourse/ui-kit/helpers/d-icon";
 import { i18n } from "discourse-i18n";
 
 const FILTER_PARAMS = { role: "role", permission: "permission" };
@@ -66,10 +67,10 @@ export default class AdminFeatureCollaborators extends Component {
   }
 
   @action
-  roleHref({ id }) {
+  filterHref(param, { id }) {
     return applyQueryParams(
       this.router.currentURL || "/admin/features/roles/collaborators",
-      { role: id }
+      { [param]: id }
     );
   }
 
@@ -126,8 +127,19 @@ export default class AdminFeatureCollaborators extends Component {
                         class="admin-collaborators-list__role"
                         data-role={{role.id}}
                         title={{i18n "admin.roles.filter_by_role"}}
-                        @href={{this.roleHref role}}
-                      >{{role.name}}</cell.Badge>
+                        @href={{this.filterHref "role" role}}
+                      >
+                        {{dIcon "user"}}
+                        {{role.name}}
+                      </cell.Badge>
+                    {{/each}}
+                    {{#each person.permissions as |permission|}}
+                      <cell.Badge
+                        class="admin-collaborators-list__permission"
+                        data-permission={{permission.id}}
+                        title={{i18n "admin.roles.filter_people_by_permission"}}
+                        @href={{this.filterHref "permission" permission}}
+                      >{{permissionLabel permission.id}}</cell.Badge>
                     {{/each}}
                   </:badges>
                 </AdminCollaboratorCell>

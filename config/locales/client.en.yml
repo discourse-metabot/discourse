@@ -9953,6 +9953,7 @@ en:
         filter_by_permission: "Show only roles with this permission"
         filter_by_full_trust: "Admin-level. Show only roles with this permission"
         filter_by_role: "Show only people with this role"
+        filter_people_by_permission: "Show only people with this permission"
         show_people: "Show the people who have the %{role} role"
         count:
           one: "%{count} person"

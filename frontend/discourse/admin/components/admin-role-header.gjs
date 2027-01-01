@@ -40,12 +40,14 @@ export default class AdminRoleHeader extends Component {
     />
     <DPageSubheader @titleLabel={{@role.name}}>
       <:actions as |actions|>
-        <actions.Danger
-          class="admin-role__delete"
-          @action={{this.destroy}}
-          @icon="trash-can"
-          @label="admin.roles.delete"
-        />
+        {{#unless @role.built_in}}
+          <actions.Danger
+            class="admin-role__delete"
+            @action={{this.destroy}}
+            @icon="trash-can"
+            @label="admin.roles.delete"
+          />
+        {{/unless}}
       </:actions>
     </DPageSubheader>
     <AdminNav>

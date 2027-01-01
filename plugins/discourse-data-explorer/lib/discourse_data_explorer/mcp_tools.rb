@@ -18,17 +18,28 @@ module DiscourseDataExplorer
     module Support
       module_function
 
-      def query!(id, guardian:, admin: false)
-        guardian.ensure_is_admin! if admin
+      def query!(id, guardian:, manage: false)
+        ensure_can_manage!(guardian) if manage
 
         query = Query.find(id)
-        if query.hidden || (!admin && !guardian.user_can_access_query?(query))
+        if query.hidden || (!manage && !guardian.user_can_access_query?(query))
           raise DiscourseMcp::ToolError, I18n.t("discourse_data_explorer.mcp.query_not_found")
         end
 
         query
       rescue ActiveRecord::RecordNotFound
         raise DiscourseMcp::ToolError, I18n.t("discourse_data_explorer.mcp.query_not_found")
+      end
+
+      def ensure_can_manage!(guardian)
+        raise Discourse::InvalidAccess if !guardian.can_manage_queries?
+      end
+
+      # A builder's tables limit what they save, as they do in the admin.
+      def check_tables!(query, guardian:)
+        DataExplorer.check_table_access!(query, guardian:)
+      rescue ValidationError => e
+        raise DiscourseMcp::ToolError, e.message
       end
 
       def validate_fields!(arguments)
@@ -98,7 +109,7 @@ module DiscourseDataExplorer
 
       # Checks a create without saving, so approvals only queue writes that can run.
       def self.check!(arguments, guardian:)
-        guardian.ensure_is_admin!
+        Support.ensure_can_manage!(guardian)
         Support.validate_fields!(arguments)
         Support.validate_groups!(arguments["group_ids"])
       end
@@ -113,7 +124,9 @@ module DiscourseDataExplorer
               params: arguments.slice("name", "sql", "description", "group_ids"),
             )
           if result.failure?
-            raise DiscourseMcp::ToolError, I18n.t("discourse_data_explorer.mcp.invalid_fields")
+            reason = result["result.policy.tables_allowed"]&.reason
+            raise DiscourseMcp::ToolError,
+                  reason || I18n.t("discourse_data_explorer.mcp.invalid_fields")
           end
           query = result.query
           Support.log_change(guardian.user, "created", query, arguments:, oauth_client_id:)
@@ -138,7 +151,7 @@ module DiscourseDataExplorer
 
       # Checks an update without saving it and returns the query.
       def self.check!(arguments, guardian:)
-        query = Support.query!(arguments.fetch("id"), guardian:, admin: true)
+        query = Support.query!(arguments.fetch("id"), guardian:, manage: true)
         if arguments.slice("name", "sql", "description").empty? && !arguments.key?("group_ids")
           raise DiscourseMcp::ToolError, I18n.t("discourse_data_explorer.mcp.no_changes")
         end
@@ -160,6 +173,7 @@ module DiscourseDataExplorer
             group_ids: arguments["group_ids"],
             user: guardian.user,
           )
+          Support.check_tables!(query, guardian:)
           Support.log_change(guardian.user, "updated", query, arguments:, oauth_client_id:)
         end
         Support.saved_query_json(query)
@@ -186,7 +200,7 @@ module DiscourseDataExplorer
 
       # Checks a delete without running it and returns the query.
       def self.check!(id, guardian:)
-        Support.query!(id, guardian:, admin: true)
+        Support.query!(id, guardian:, manage: true)
       end
 
       def self.delete!(id, guardian:, oauth_client_id: nil)
@@ -235,7 +249,7 @@ module DiscourseDataExplorer
       end
 
       def self.read!(id, guardian:)
-        query = Support.query!(id, guardian:, admin: true)
+        query = Support.query!(id, guardian:, manage: true)
         {
           id: query.id,
           name: query.name,

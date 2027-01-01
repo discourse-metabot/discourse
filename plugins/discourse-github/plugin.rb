@@ -12,6 +12,8 @@ require_relative "app/lib/github_badges_repo_setting_validator"
 
 enabled_site_setting :enable_discourse_github_plugin
 
+register_privileged_table("github_commits", columns: %w[email])
+
 register_svg_icon "fab-github"
 register_asset "stylesheets/common/github-pr-status.scss"
 

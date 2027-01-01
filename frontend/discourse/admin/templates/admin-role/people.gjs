@@ -1,5 +1,5 @@
 import AdminRolePeople from "discourse/admin/components/admin-role-people";
 
 export default <template>
-  <AdminRolePeople @people={{@model.people}} @role={{@model.role}} />
+  <AdminRolePeople @assignments={{@model.assignments}} @role={{@model.role}} />
 </template>

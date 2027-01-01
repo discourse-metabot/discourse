@@ -65,7 +65,13 @@ class CollaboratorRoles::Save
     return {} if permission.targets.nil?
     return { target_ids: targets && Array(targets).map(&:to_i).uniq } if !permission.custom_scopes?
     scope = held[:scope].presence || permission.scopes.first
-    { scope:, target_names: scope == "all" ? nil : Array(targets).map(&:to_s).uniq }
+    {
+      scope:,
+      target_names: scope == "all" ? nil : Array(targets).map(&:to_s).uniq,
+      # Only the default scope has anything to take away from.
+      denied_names:
+        scope == permission.scopes.first ? Array(held[:denied_ids]).map(&:to_s).uniq : nil,
+    }
   end
 
   def log(role:, guardian:)

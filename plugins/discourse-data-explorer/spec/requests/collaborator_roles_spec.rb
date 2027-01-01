@@ -192,4 +192,18 @@ RSpec.describe "Data Explorer through a role" do
     get "/admin"
     expect(response.status).to eq(404)
   end
+
+  it "names key and MCP scopes like the permissions roles have" do
+    sign_in(Fabricate(:admin))
+    get "/admin/api/keys/scopes.json"
+    scopes = response.parsed_body["scopes"]
+    expect(scopes["data_explorer"].to_h { [_1["key"], _1["permission"]] }).to include(
+      "run_queries" => "data_explorer.run",
+    )
+    expect(scopes["topics"].filter_map { _1["permission"] }).to be_empty
+    get "/admin/mcp/capabilities.json"
+    expect(response.parsed_body["scope_permissions"]).to include(
+      "mcp:data-explorer:write" => "data_explorer.manage",
+    )
+  end
 end

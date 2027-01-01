@@ -8,6 +8,10 @@
 # required_version: 3.6.0
 
 enabled_site_setting :blog_enabled
+
+register_privileged_table("blog_publications", columns: %w[schedule_token])
+register_privileged_table("blog_reviews", columns: %w[token])
+register_privileged_table("blog_review_feedback", columns: %w[email])
 register_asset "stylesheets/blog-editor.scss"
 register_asset "stylesheets/blog-publication-panel.scss"
 register_asset "stylesheets/blog-review.scss"

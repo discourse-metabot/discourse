@@ -818,6 +818,24 @@ class Plugin::Instance
     )
   end
 
+  # Spike: a table that holds secrets, sign-in data or personal details, or with
+  # `columns` only those of it. People whose role lets them query the database
+  # can read it only when the role names it. Call it for tables that exist even
+  # when the plugin is off.
+  #
+  #   register_privileged_table("my_plugin_tokens")
+  #   register_privileged_table("my_plugin_feeds", columns: %w[api_key])
+  def register_privileged_table(table, columns: nil)
+    DiscoursePluginRegistry.privileged_tables << [table.to_s, columns&.map(&:to_s)]
+  end
+
+  # Spike: something that acts as a user without being signed in as them, for
+  # the page with everything they can do. `block` gets the user and returns
+  # `[{ name:, url: }]`.
+  def register_acting_source(kind, &block)
+    DiscoursePluginRegistry.register_acting_source({ kind:, block: }, self)
+  end
+
   # Spike: what the Overview tab of one of this plugin's features shows (see
   # AdminFeatureSummaries); `class_name` names an AdminFeatureSummaries::Base.
   def register_admin_feature_summary(feature, class_name)

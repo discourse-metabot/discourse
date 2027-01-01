@@ -41,10 +41,7 @@ describe "Admin | Roles" do
   it "lets an admin delegate reports to someone, who sees only those" do
     sign_in(admin)
     visit("/admin/features/roles/roles")
-    expect(page).to have_css(
-      ".admin-roles, .empty-state",
-      text: I18n.t("admin_js.admin.roles.empty_title"),
-    )
+    expect(page).to have_css(".admin-roles-list__row", count: 2)
 
     click_button(I18n.t("admin_js.admin.roles.add"))
     form = PageObjects::Components::FormKit.new(".admin-role-form")
@@ -57,12 +54,10 @@ describe "Admin | Roles" do
     find(".d-multi-select-content .d-multi-select__result", text: "Unanswered questions").click
     send_keys(:escape)
     form.submit
-    people =
-      PageObjects::Components::SelectKit.new(".admin-role-people__add .email-group-user-chooser")
-    people.expand
-    people.search("ana_analyst")
-    people.select_row_by_value("ana_analyst")
-    people.collapse
+    find(".admin-role-people__picker").click
+    find(".d-multi-select-content input").fill_in(with: "ana_analyst")
+    find(".d-multi-select-content .d-multi-select__result", text: "ana_analyst").click
+    send_keys(:escape)
     find(".admin-role-people__add-button").click
     expect(page).to have_css(".admin-role-people__row", text: "ana_analyst")
 
@@ -104,7 +99,7 @@ describe "Admin | Roles" do
 
     sign_in(admin)
     visit("/admin/features/roles/roles")
-    expect(page).to have_css(".admin-roles-list__row", count: 3)
+    expect(page).to have_css(".admin-roles-list__row", count: 5)
     find(".admin-roles-list__permission", text: "Run reports").click
     expect(page).to have_css(".admin-roles-list__row", count: 1)
     find(".admin-roles-list__row", text: "Reporting").find(".admin-roles-list__people a").click
@@ -115,18 +110,26 @@ describe "Admin | Roles" do
       text: /Run reports.*Only Monthly active members, Unanswered questions.*Used once/m,
     )
     visit("/admin/features/roles/roles/#{builders.id}")
-    expect(page).to have_css(".admin-role-permissions__hint", text: "Leaves out secrets")
+    expect(page).to have_css(".admin-role-permissions__hint", text: "All but the ones with secrets")
     expect(page).to have_no_css(".admin-role-permissions__warning")
-    find(".admin-role-permissions__scope .d-multi-select-trigger").click
+    find(".admin-role-permissions__scope .form-kit__container", text: "Also allow").find(
+      ".d-multi-select-trigger",
+    ).click
     find(".d-multi-select-content .d-multi-select__result", text: "user_emails").click
     send_keys(:escape)
     expect(page).to have_css(".admin-role-permissions__warning", text: "user_emails")
+    find(".admin-role-permissions__scope .form-kit__container", text: "Don't allow").find(
+      ".d-multi-select-trigger",
+    ).click
+    find(".d-multi-select-content input").fill_in(with: "badges")
+    find(".d-multi-select-content .d-multi-select__result", text: "badges", match: :first).click
+    send_keys(:escape)
     form = PageObjects::Components::FormKit.new(".admin-role-form")
     form.submit
     expect(toasts).to have_success("Role saved")
     expect(
       CollaboratorRolePermission.find_by(permission: "data_explorer.manage"),
-    ).to have_attributes(scope: "standard", target_names: ["user_emails"])
+    ).to have_attributes(scope: "standard", target_names: ["user_emails"], denied_names: [/badges/])
     form.field("data_explorer__manage_scope").select("all")
     expect(page).to have_css(".admin-role-permissions__warning", text: "as admins")
   end

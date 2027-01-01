@@ -130,6 +130,31 @@ describe "Data Explorer MCP tools" do
       expect(query.reload.hidden).to eq(false)
     end
 
+    it "lets someone whose role builds reports save ones their tables allow" do
+      role = CollaboratorRole.create!(name: "Data team")
+      role.permissions.create!(permission: "data_explorer.manage", scope: "standard")
+      role.assignments.create!(user:)
+      authorize("mcp:data-explorer:read", "mcp:data-explorer:write")
+      create = operations.fetch("discourse_create_query")
+
+      expect { call_tool("discourse_create_query", create) }.to change {
+        DiscourseDataExplorer::Query.where(user:).count
+      }.by(1)
+      sql = "SELECT email FROM user_emails"
+      expect { call_tool("discourse_create_query", create.merge(sql:)) }.not_to change {
+        DiscourseDataExplorer::Query.count
+      }
+      expect(response.parsed_body.dig("result", "isError")).to eq(true)
+      expect(response.body).to include("user_emails")
+      call_tool("discourse_update_query", id: query.id, sql:, confirm_save: true)
+      expect(response.parsed_body.dig("result", "isError")).to eq(true)
+      expect(query.reload.sql).not_to eq(sql)
+
+      role.assignments.update_all(expires_at: 1.minute.ago)
+      call_tool("discourse_create_query", create)
+      expect(response.status).to eq(403)
+    end
+
     it "keeps mutations unavailable when Data Explorer is disabled" do
       authorize("mcp:data-explorer:write", actor: admin)
       SiteSetting.data_explorer_enabled = false

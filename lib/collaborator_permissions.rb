@@ -13,10 +13,40 @@ module CollaboratorPermissions
   # (only the targets), or one of the permission's own that `targets` knows.
   # `full_trust` marks one that can be used to reach the whole site; `targets`
   # can tell for each role with `full_trust?(scope, ids)`.
+  #
+  # A permission is the one name for something that can also be had, or
+  # narrowed, in other ways:
+  # - `group_setting`, a setting whose groups have it
+  # - `group_grants`, given a user, `[{ group:, targets: }]` for what groups give
+  #   them some other way
+  # - `admins`, whether being an admin is enough
+  # - `api_key_scopes` ("resource:action") and `mcp_scopes`, which let a key or
+  #   an app use it
   Permission =
-    Data.define(:id, :full_trust, :implies, :targets, :scopes) do
-      def initialize(id:, full_trust: false, implies: [], targets: nil, scopes: %w[all some]) =
-        super
+    Data.define(
+      :id,
+      :full_trust,
+      :implies,
+      :targets,
+      :scopes,
+      :group_setting,
+      :group_grants,
+      :admins,
+      :api_key_scopes,
+      :mcp_scopes,
+    ) do
+      def initialize(
+        id:,
+        full_trust: false,
+        implies: [],
+        targets: nil,
+        scopes: %w[all some],
+        group_setting: nil,
+        group_grants: nil,
+        admins: true,
+        api_key_scopes: [],
+        mcp_scopes: []
+      ) = super
 
       def feature = id.split(".").first
 
@@ -37,7 +67,15 @@ module CollaboratorPermissions
       end
 
       def as_json(*)
-        { id:, feature:, full_trust:, implies:, scopable: targets.present?, scopes: }
+        {
+          id:,
+          feature:,
+          full_trust:,
+          implies:,
+          scopable: targets.present?,
+          scopes:,
+          deniable: custom_scopes?,
+        }
       end
     end
 
@@ -48,6 +86,10 @@ module CollaboratorPermissions
   def self.find(id)
     all.find { _1.id == id }
   end
+
+  def self.for_api_key_scope(scope) = all.find { _1.api_key_scopes.include?(scope) }
+
+  def self.for_mcp_scope(scope) = all.find { _1.mcp_scopes.include?(scope) }
 
   # Those some admin page is for (`permissions` on a tab in an
   # admin_features.yml). The rest act on the site itself, such as events.create.
@@ -64,10 +106,10 @@ module CollaboratorPermissions
   class Grants
     def initialize(user)
       rows =
-        CollaboratorRolePermission
-          .joins(collaborator_role: :assignments)
-          .where(collaborator_role_assignments: { user_id: user.id })
-          .to_a
+        CollaboratorRolePermission.where(
+          collaborator_role_id:
+            CollaboratorRoleAssignment.for_user(user).select(:collaborator_role_id),
+        ).to_a
 
       @grants = {}
       @limits = {}
@@ -77,7 +119,7 @@ module CollaboratorPermissions
         next if permission.nil?
         scope = permission.scope_of(row)
         targets = permission.targets_of(row)
-        (@limits[id] ||= []) << { scope:, targets: }
+        (@limits[id] ||= []) << { scope:, targets:, denied: row.denied_names || [] }
         # What a permission's own scopes cover is for its `targets` to say.
         add(id, scope == "some" && !permission.custom_scopes? ? targets : :all)
       end

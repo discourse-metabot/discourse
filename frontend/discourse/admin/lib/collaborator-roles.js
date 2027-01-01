@@ -23,6 +23,59 @@ export function permissionsByFeature(permissions) {
   }));
 }
 
+// When a role stops being someone's.
+export const endDate = (date) =>
+  moment(date).format(i18n("dates.long_date_with_year"));
+
+const namesOf = (records) => records.map(({ name }) => name).join(", ");
+
+// What a role or a group limits a permission to, by name.
+export function limitText(permission, { scope, targets, denied }) {
+  if (!targets) {
+    return;
+  }
+  const names = namesOf(targets);
+  const text =
+    scope && scope !== "some"
+      ? i18n(
+          `admin.roles.permissions.${permission}.scopes.${scope}_limit${names ? "_and" : ""}`,
+          { names }
+        )
+      : i18n("admin.roles.limited_to", {
+          names: names || i18n("admin.roles.limited_to_none"),
+        });
+  return denied
+    ? `${text}. ${i18n("admin.roles.except", { names: namesOf(denied) })}`
+    : text;
+}
+
+// What a key or an app can use of what its person can do, in the words roles
+// use for it. Scopes without a permission of their own go by their id.
+export function keyAccess({ access, permissions, other_scopes: others }) {
+  if (access === "acting") {
+    return { main: i18n("admin.roles.access.workflow") };
+  }
+  if (access !== "granular") {
+    return { main: i18n(`admin.roles.access.${access}`) };
+  }
+  const main = permissions
+    .map(({ id, usable }) =>
+      usable
+        ? permissionLabel(id)
+        : i18n("admin.roles.access.not_usable", {
+            permission: permissionLabel(id),
+          })
+    )
+    .join(", ");
+  const other =
+    others.length &&
+    i18n("admin.roles.access.other_scopes", { scopes: others.join(", ") });
+  return {
+    main: main || (other ? "" : i18n("admin.roles.access.nothing")),
+    other,
+  };
+}
+
 const byName = (a, b) => a.localeCompare(b);
 const byTime = (a, b) => new Date(a ?? 0) - new Date(b ?? 0);
 

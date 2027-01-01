@@ -101,6 +101,7 @@ class Admin::ApiController < Admin::AdminController
                 scope_id: "#{resource}:#{k}",
                 key: k,
                 name: k.to_s.gsub("_", " "),
+                permission: CollaboratorPermissions.for_api_key_scope("#{resource}:#{k}")&.id,
                 params: ApiKeyScope.restrictable_parameters(v),
                 urls: v[:urls],
               }

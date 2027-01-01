@@ -16,6 +16,17 @@ require "json_completer"
 
 enabled_site_setting :discourse_ai_enabled
 
+register_privileged_table("ai_api_audit_logs")
+register_privileged_table("ai_mcp_oauth_tokens")
+register_privileged_table("ai_mcp_servers")
+register_privileged_table("ai_secrets")
+register_privileged_table("ai_tool_secret_bindings")
+register_privileged_table("ai_artifact_shares", columns: %w[share_key])
+register_privileged_table("shared_ai_conversations", columns: %w[share_key])
+register_privileged_table("decision_models", columns: %w[api_key])
+register_privileged_table("llm_models", columns: %w[api_key])
+register_privileged_table("embedding_definitions", columns: %w[api_key])
+
 register_asset "stylesheets/common/streaming.scss"
 register_asset "stylesheets/common/ai-blinking-animation.scss"
 register_asset "stylesheets/common/ai-user-settings.scss"

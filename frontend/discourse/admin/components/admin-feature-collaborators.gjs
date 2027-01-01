@@ -21,6 +21,15 @@ import { i18n } from "discourse-i18n";
 
 const FILTER_PARAMS = { role: "role", permission: "permission" };
 
+// What someone's built-in role gives them isn't spelled out in the list.
+const ownPermissions = ({ permissions }) =>
+  permissions.filter(({ granted_by }) =>
+    granted_by.some(({ kind }) => kind !== "built_in")
+  );
+
+// Only uses of what a custom role gives are counted.
+const isCounted = ({ roles }) => roles.some(({ kind }) => !kind);
+
 // Spike: Roles › People, everyone with a role. Each opens their own page,
 // with what they used their roles for (AdminCollaborator).
 export default class AdminFeatureCollaborators extends Component {
@@ -52,11 +61,13 @@ export default class AdminFeatureCollaborators extends Component {
           label: i18n("admin.roles.all_permissions"),
           filterFn: () => true,
         },
-        ...this.data.permissions.map(({ id }) => ({
-          value: id,
-          label: permissionLabel(id),
-          filterFn: has("permissions", id),
-        })),
+        ...[...this.data.permissions, ...this.data.moderator_permissions].map(
+          ({ id }) => ({
+            value: id,
+            label: permissionLabel(id),
+            filterFn: has("permissions", id),
+          })
+        ),
       ],
     };
   }
@@ -129,11 +140,11 @@ export default class AdminFeatureCollaborators extends Component {
                         title={{i18n "admin.roles.filter_by_role"}}
                         @href={{this.filterHref "role" role}}
                       >
-                        {{dIcon "user"}}
+                        {{dIcon (if role.kind "shield-halved" "user")}}
                         {{role.name}}
                       </cell.Badge>
                     {{/each}}
-                    {{#each person.permissions as |permission|}}
+                    {{#each (ownPermissions person) as |permission|}}
                       <cell.Badge
                         class="admin-collaborators-list__permission"
                         data-permission={{permission.id}}
@@ -149,8 +160,10 @@ export default class AdminFeatureCollaborators extends Component {
                 >
                   {{#if person.last_used_at}}
                     {{dAgeWithTooltip person.last_used_at format="medium"}}
-                  {{else}}
+                  {{else if (isCounted person)}}
                     {{i18n "admin.roles.never"}}
+                  {{else}}
+                    –
                   {{/if}}
                 </cell.Detail>
                 <cell.Controls>

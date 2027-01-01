@@ -249,7 +249,11 @@ register_html_builder("server:before-head-close", &event_schema_markup)
 register_html_builder("server:before-head-close-crawler", &event_schema_markup)
 
 after_initialize do
-  register_collaborator_permission("events.create")
+  register_collaborator_permission(
+    "events.create",
+    group_setting: :discourse_post_event_allowed_on_groups,
+    admins: false,
+  )
 
   reloadable_patch { UserOption.prepend DiscourseEvents::UserOptionExtension }
   register_editable_user_option(:event_reminder_preference)

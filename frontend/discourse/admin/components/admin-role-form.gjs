@@ -2,6 +2,7 @@ import Component from "@glimmer/component";
 import { cached } from "@glimmer/tracking";
 import { action } from "@ember/object";
 import { service } from "@ember/service";
+import AdminRolePicker from "discourse/admin/components/admin-role-picker";
 import {
   permissionDescription,
   permissionLabel,
@@ -10,9 +11,7 @@ import {
 import Form from "discourse/components/form";
 import { ajax } from "discourse/lib/ajax";
 import { popupAjaxError } from "discourse/lib/ajax-error";
-import DMultiSelect from "discourse/ui-kit/d-multi-select";
 import dIcon from "discourse/ui-kit/helpers/d-icon";
-import DSelect from "discourse/ui-kit/select/d-select";
 import I18n, { i18n } from "discourse-i18n";
 
 // FormKit reads dots in a field's name as a path.
@@ -32,9 +31,6 @@ const scopeHint = (permission, scope) => {
   const text = `admin.roles.permissions.${permission}.scopes.${scope}_hint`;
   return I18n.lookup(text) && i18n(text);
 };
-
-const chooseText = (scope) =>
-  i18n(`admin.roles.form.${scope === "some" ? "choose" : "choose_more"}`);
 
 // Why someone with this has to be trusted like an admin, if so.
 const warning = (permission, data) => {
@@ -61,7 +57,6 @@ const warning = (permission, data) => {
 // (AdminRolePeople), where a new role goes next.
 export default class AdminRoleForm extends Component {
   @service router;
-  @service siteSettings;
   @service toasts;
 
   @cached
@@ -76,6 +71,7 @@ export default class AdminRoleForm extends Component {
       data[key(id)] = Boolean(held);
       data[key(id, "_scope")] = held?.scope ?? scopes?.[0];
       data[key(id, "_targets")] = held?.targets ?? [];
+      data[key(id, "_denied")] = held?.denied ?? [];
     }
     return data;
   }
@@ -89,22 +85,18 @@ export default class AdminRoleForm extends Component {
     return scopes.map((id) => ({ id, name: scopeText(permission, id) }));
   }
 
+  // What a permission's default leaves open can be denied.
   @action
-  loadTargets(permission, scope, term) {
-    return ajax("/admin/collaborator-roles/targets.json", {
-      data: { permission, scope, term },
-    }).then(({ targets }) => targets);
+  canDeny({ deniable, scopes }, scope) {
+    return deniable && scope === scopes[0];
   }
 
   @action
-  async loadTargetOptions(permission, scope, term) {
-    return { options: await this.loadTargets(permission, scope, term) };
-  }
-
-  // The form holds records, for the names; the select gives ids first.
-  @action
-  setTargets(field, _ids, records) {
-    field.set(records);
+  async loadTargets(permission, scope, list, term) {
+    const { targets } = await ajax("/admin/collaborator-roles/targets.json", {
+      data: { permission, scope, list, term },
+    });
+    return targets;
   }
 
   @action
@@ -115,7 +107,8 @@ export default class AdminRoleForm extends Component {
       description: data.description,
       permissions: permissions
         .filter(({ id }) => value(data, id))
-        .map(({ id, scopable }) => {
+        .map((permission) => {
+          const { id, scopable } = permission;
           const scope = scopable ? value(data, id, "_scope") : null;
           return {
             id,
@@ -124,6 +117,9 @@ export default class AdminRoleForm extends Component {
               scope && scope !== "all"
                 ? ids(value(data, id, "_targets"))
                 : null,
+            denied_ids: this.canDeny(permission, scope)
+              ? ids(value(data, id, "_denied"))
+              : undefined,
           };
         }),
     };
@@ -248,50 +244,56 @@ export default class AdminRoleForm extends Component {
                         <form.Field
                           @format="full"
                           @name={{key permission.id "_targets"}}
-                          @showTitle={{false}}
-                          @title={{i18n "admin.roles.form.some"}}
+                          @showTitle={{permission.deniable}}
+                          @title={{i18n
+                            (if
+                              (eq scope "some")
+                              "admin.roles.form.some"
+                              "admin.roles.form.allow"
+                            )
+                          }}
                           @type="custom"
                           @validation={{if (eq scope "some") "required"}}
                           as |field|
                         >
                           <field.Control>
-                            {{! TODO (select-kit-replacement-cleanup): Remove the legacy branch after rollout. }}
-                            {{#if this.siteSettings.enable_new_select_controls}}
-                              <DSelect
-                                @load={{fn
-                                  this.loadTargetOptions
-                                  permission.id
-                                  scope
-                                }}
-                                @multiple={{true}}
-                                @onChange={{fn this.setTargets field}}
-                                @texts={{hash
-                                  ariaLabel=(i18n "admin.roles.form.some")
-                                  placeholder=(chooseText scope)
-                                }}
-                                @value={{ids field.value}}
-                                @valueRecords={{field.value}}
-                              />
-                            {{else}}
-                              <DMultiSelect
-                                @label={{chooseText scope}}
-                                @loadFn={{fn
-                                  this.loadTargets
-                                  permission.id
-                                  scope
-                                }}
-                                @onChange={{field.set}}
-                                @selection={{field.value}}
-                              >
-                                <:selection
-                                  as |target|
-                                >{{target.name}}</:selection>
-                                <:result as |target|>{{target.name}}</:result>
-                              </DMultiSelect>
-                            {{/if}}
+                            <AdminRolePicker
+                              @label={{i18n "admin.roles.form.choose"}}
+                              @load={{fn
+                                this.loadTargets
+                                permission.id
+                                scope
+                                "allow"
+                              }}
+                              @onChange={{field.set}}
+                              @value={{field.value}}
+                            />
                           </field.Control>
                         </form.Field>
                       {{/unless}}
+                      {{#if (this.canDeny permission scope)}}
+                        <form.Field
+                          @format="full"
+                          @name={{key permission.id "_denied"}}
+                          @title={{i18n "admin.roles.form.deny"}}
+                          @type="custom"
+                          as |field|
+                        >
+                          <field.Control>
+                            <AdminRolePicker
+                              @label={{i18n "admin.roles.form.choose"}}
+                              @load={{fn
+                                this.loadTargets
+                                permission.id
+                                scope
+                                "deny"
+                              }}
+                              @onChange={{field.set}}
+                              @value={{field.value}}
+                            />
+                          </field.Control>
+                        </form.Field>
+                      {{/if}}
                     {{/let}}
                   </div>
                 {{/if}}

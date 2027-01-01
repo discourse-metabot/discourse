@@ -10,6 +10,7 @@ import AdminFilterSelect from "discourse/admin/components/admin-filter-select";
 import AdminSectionLandingItem from "discourse/admin/components/admin-section-landing-item";
 import AdminSectionLandingWrapper from "discourse/admin/components/admin-section-landing-wrapper";
 import DashboardDateRange from "discourse/admin/components/dashboard/date-range";
+import { permissionLabel } from "discourse/admin/lib/collaborator-roles";
 import {
   calculatePresetStartDate,
   PERIOD_CUSTOM,
@@ -97,6 +98,12 @@ function normalizeList(value) {
 function mcpValue(group, value) {
   return i18n(`admin.config.mcp.values.${group}.${value}`);
 }
+
+// A scope for something a role can let people do goes by the same name.
+const scopeName = (scope, permissions) =>
+  permissions?.[scope]
+    ? `${permissionLabel(permissions[scope])} (${scope})`
+    : scope;
 
 export default class AdminMcp extends Component {
   @service a11y;
@@ -389,7 +396,7 @@ export default class AdminMcp extends Component {
     const scopes = this.model.available_scopes || [...counts.keys()];
     return scopes.map((scope) => ({
       id: scope,
-      name: scope,
+      name: scopeName(scope, this.model.scope_permissions),
       primitiveCount: counts.get(scope) || 0,
       preventRemoval: scope === this.model.initial_scope,
     }));

@@ -35,6 +35,22 @@ module DiscourseWorkflows
       as_targets(runnable.where(id: ids))
     end
 
+    # Published workflows with a step that acts as this user. Those that work out
+    # who to act as while running can't be told.
+    def self.acting_as(user)
+      Workflow
+        .published
+        .includes(:active_version)
+        .select do |workflow|
+          workflow.published_nodes.any? do |node|
+            node.dig("parameters", "actor_username").to_s.casecmp?(user.username)
+          end
+        end
+        .map do
+          { id: _1.id, name: _1.name, url: "/admin/plugins/discourse-workflows/workflows/#{_1.id}" }
+        end
+    end
+
     def self.as_targets(workflows)
       workflows.map { { id: _1.id, name: _1.name } }
     end

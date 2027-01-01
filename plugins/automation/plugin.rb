@@ -9,6 +9,8 @@
 
 enabled_site_setting :discourse_automation_enabled
 
+register_privileged_table("discourse_automation_fields")
+
 register_asset "stylesheets/common/discourse-automation.scss"
 register_svg_icon "wand-magic-sparkles"
 

@@ -54,6 +54,12 @@ class Admin::McpController < Admin::AdminController
     {
       initial_scope: DiscourseMcp::INITIAL_SCOPE,
       available_scopes: DiscourseMcp.registry.scopes,
+      scope_permissions:
+        DiscourseMcp
+          .registry
+          .scopes
+          .to_h { [_1, CollaboratorPermissions.for_mcp_scope(_1)&.id] }
+          .compact,
       primitives: primitives,
     }
   end

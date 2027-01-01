@@ -205,6 +205,9 @@ after_initialize do
   register_collaborator_permission(
     "data_explorer.run",
     targets: DiscourseDataExplorer::DelegableQueries,
+    group_grants: ->(user) { DiscourseDataExplorer::DelegableQueries.shared_with(user) },
+    api_key_scopes: %w[data_explorer:run_queries],
+    mcp_scopes: [DiscourseDataExplorer::McpTools::READ_SCOPE],
   )
   # With every table its SQL reads secrets too.
   register_collaborator_permission(
@@ -212,6 +215,8 @@ after_initialize do
     targets: DiscourseDataExplorer::TableAccess,
     scopes: %w[standard some all],
     implies: ["data_explorer.run"],
+    api_key_scopes: %w[data_explorer:manage_queries],
+    mcp_scopes: [DiscourseDataExplorer::McpTools::WRITE_SCOPE],
   )
 
   # Because of a group or a role that lets them run it, not because they build

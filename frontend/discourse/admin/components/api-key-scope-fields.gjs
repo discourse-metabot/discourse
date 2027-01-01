@@ -3,9 +3,14 @@ import { concat } from "@ember/helper";
 import { action } from "@ember/object";
 import { service } from "@ember/service";
 import ApiKeyUrlsModal from "discourse/admin/components/modal/api-key-urls";
+import { permissionLabel } from "discourse/admin/lib/collaborator-roles";
 import { API_KEY_SCOPE_MODES } from "discourse/admin/lib/constants";
 import DButton from "discourse/ui-kit/d-button";
 import { i18n } from "discourse-i18n";
+
+// A scope for something a role can let people do goes by the same name.
+const scopeTitle = ({ key, permission }) =>
+  permission ? `${permissionLabel(permission)} (${key})` : key;
 
 /**
  * Scope mode select and granular scopes table for an API key FormKit form.
@@ -86,7 +91,7 @@ export default class ApiKeyScopeFields extends Component {
                     <td>
                       <topicsCollection.Field
                         @name="enabled"
-                        @title={{collectionData.key}}
+                        @title={{scopeTitle collectionData}}
                         @tooltip={{i18n
                           (concat
                             "admin.api.scopes.descriptions."

@@ -163,6 +163,10 @@ class DiscoursePluginRegistry
 
   define_filtered_register :acl_target_classes
   define_filtered_register :collaborator_permissions
+  define_filtered_register :acting_sources
+
+  # Not filtered: a plugin's tables are still there when it's off.
+  define_register :privileged_tables, Array
 
   define_filtered_register :svg_icon_sources
 

@@ -53,6 +53,7 @@ export function buildScopesFormData(scopes) {
       resource,
       resourceScopes.map((scope) => ({
         key: scope.key,
+        permission: scope.permission,
         enabled: undefined,
         urls: scope.urls,
         params: Object.fromEntries(

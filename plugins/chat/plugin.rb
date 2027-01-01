@@ -10,6 +10,8 @@
 
 enabled_site_setting :chat_enabled
 
+register_privileged_table("incoming_chat_webhooks")
+
 register_asset "stylesheets/colors.scss", :color_definitions
 register_asset "stylesheets/mixins/index.scss"
 register_asset "stylesheets/common/index.scss"

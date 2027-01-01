@@ -165,13 +165,82 @@ RSpec.describe DiscourseDataExplorer::TableAccess do
     }
   end
 
-  it "covers every table with a column that looks like a secret" do
-    described_class
-      .columns_by_table
-      .except(*described_class::OFF_BY_DEFAULT)
-      .each do |table, columns|
-        found = columns.grep(/(secret|password|private_key|api_key|token_hash)\z/)
-        expect(described_class.sensitive_columns(table)).to include(*found), table if found.any?
+  it "opens a privileged column only when a role names it" do
+    role.permissions.update_all(target_names: ["users.ip_address"])
+    expect(run("SELECT ip_address FROM users")).to be_an(Array)
+    expect(run("SELECT registration_ip_address FROM users")).to include(
+      "users.registration_ip_address",
+    )
+    role.permissions.update_all(scope: "some", target_names: ["users"])
+    expect(run("SELECT ip_address FROM users")).to include("users.ip_address")
+    expect(run("SELECT id FROM topics")).to include("topics")
+  end
+
+  it "keeps out tables and columns a role denies, unless another role opens them" do
+    role.permissions.update_all(denied_names: %w[posts topics.title])
+    expect(run("SELECT id FROM posts")).to include("posts")
+    expect(run("SELECT title FROM topics")).to include("topics.title")
+    expect(run("SELECT to_json(t) FROM topics t")).to include("topics")
+    expect(run("SELECT id FROM topics")).to eq([])
+
+    other = CollaboratorRole.create!(name: "Content team")
+    other.assignments.create!(user: builder)
+    other.permissions.create!(
+      permission: described_class::PERMISSION,
+      scope: "some",
+      target_names: %w[posts topics],
+    )
+    expect(run("SELECT p.id, t.title FROM posts p JOIN topics t ON t.id = p.topic_id")).to eq([])
+  end
+
+  it "keeps out the tables and columns a plugin registers" do
+    plugin = Plugin::Instance.new(nil, "/tmp/privileged_plugin.rb")
+    expect(run("SELECT id FROM badges")).to be_an(Array)
+    plugin.register_privileged_table("badges")
+    plugin.register_privileged_table("tags", columns: %w[description])
+    expect(run("SELECT id FROM badges")).to include("badges")
+    expect(run("SELECT description FROM tags")).to include("tags.description")
+    expect(run("SELECT name FROM tags")).to eq([])
+
+    role.permissions.update_all(target_names: %w[badges tags.description])
+    expect(run("SELECT id FROM badges")).to be_an(Array)
+    expect(run("SELECT description FROM tags")).to eq([])
+  ensure
+    DiscoursePluginRegistry.privileged_tables.reject! { %w[badges tags].include?(_1.first) }
+  end
+
+  it "offers privileged names to allow, and the rest to deny" do
+    ids = ->(**options) { described_class.search("", **options).pluck(:id) }
+    expect(ids.(scope: "standard")).to include("api_keys", "users.ip_address").and(
+      exclude("topics"),
+    )
+    expect(ids.(scope: "standard", deny: true)).to include("topics").and(exclude("api_keys"))
+    expect(ids.(scope: "some")).to include("topics", "api_keys", "users.ip_address")
+    expect(described_class.search("users.", scope: "standard", deny: true).pluck(:id)).to include(
+      "users.username",
+    ).and(exclude("users.ip_address"))
+  end
+
+  # Nothing is off because of its name: whoever adds a table like this registers
+  # it, in PrivilegedData or with `register_privileged_table`.
+  it "has every bundled table and column that looks like a secret registered" do
+    secret = /(secret|password|private_key|api_key|access_token|token_hash|key_hash|share_key)\z/
+    missing =
+      described_class.tables.flat_map do |table|
+        next [] if PrivilegedData.table?(table)
+        columns =
+          DiscourseDataExplorer::DataExplorer.schema[table].pluck("column_name").grep(secret)
+        (columns - PrivilegedData.columns(table)).map { "#{table}.#{_1}" }
       end
+    expect(missing).to be_empty
+  end
+
+  it "registers only tables and columns that exist" do
+    tables = PrivilegedData.tables | PrivilegedData.tables_with_columns
+    expect(tables - described_class.tables).to be_empty
+    PrivilegedData.tables_with_columns.each do |table|
+      columns = DiscourseDataExplorer::DataExplorer.schema[table].pluck("column_name")
+      expect(PrivilegedData.columns(table) - columns).to be_empty, table
+    end
   end
 end

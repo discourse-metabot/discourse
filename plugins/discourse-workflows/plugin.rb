@@ -9,6 +9,15 @@
 
 enabled_site_setting :enable_discourse_workflows
 
+register_privileged_table("discourse_workflows_credentials")
+register_privileged_table("discourse_workflows_execution_data")
+register_privileged_table("discourse_workflows_executions")
+register_privileged_table("discourse_workflows_variables")
+register_privileged_table(
+  "discourse_workflows_workflow_call_runs",
+  columns: %w[parent_resume_token],
+)
+
 module ::DiscourseWorkflows
   PLUGIN_NAME = "discourse-workflows"
   TEMPLATES_PATH = File.expand_path("config/templates", __dir__)
@@ -195,6 +204,9 @@ after_initialize do
   add_to_class(:guardian, :can_manage_workflows?) { is_admin? }
 
   register_collaborator_permission("workflows.run", targets: DiscourseWorkflows::DelegableWorkflows)
+  register_acting_source("workflow") do |user|
+    DiscourseWorkflows::DelegableWorkflows.acting_as(user)
+  end
 
   nodes_dir = File.join(File.dirname(__FILE__), "lib/discourse_workflows/nodes")
   Dir.glob(File.join(nodes_dir, "**/*.rb")).each { |f| Rails.autoloaders.main.load_file(f) }

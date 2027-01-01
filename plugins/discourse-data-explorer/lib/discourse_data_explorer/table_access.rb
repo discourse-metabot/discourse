@@ -11,80 +11,7 @@ module DiscourseDataExplorer
   class TableAccess
     PERMISSION = "data_explorer.manage"
     STANDARD = "standard"
-
-    # Off unless a role names them: secrets, sign-in data, email addresses, and
-    # stores of anything.
-    OFF_BY_DEFAULT = %w[
-      ai_api_audit_logs
-      ai_mcp_oauth_tokens
-      ai_mcp_servers
-      ai_secrets
-      ai_tool_secret_bindings
-      api_key_scopes
-      api_keys
-      discourse_automation_fields
-      discourse_workflows_credentials
-      discourse_workflows_execution_data
-      discourse_workflows_executions
-      discourse_workflows_variables
-      drafts
-      email_change_requests
-      email_login_codes
-      email_logs
-      email_tokens
-      incoming_chat_webhooks
-      incoming_emails
-      invites
-      mcp_audit_logs
-      mcp_oauth_access_tokens
-      mcp_oauth_authorization_codes
-      mcp_oauth_authorizations
-      mcp_oauth_clients
-      mcp_oauth_refresh_tokens
-      message_bus
-      oauth2_user_infos
-      plugin_store_rows
-      post_reply_keys
-      push_subscriptions
-      redelivering_webhook_events
-      retired_user_auth_tokens
-      screened_emails
-      screened_ip_addresses
-      single_sign_on_records
-      site_setting_localizations
-      site_settings
-      skipped_email_logs
-      theme_settings
-      unsubscribe_keys
-      user_api_key_clients
-      user_api_keys
-      user_associated_accounts
-      user_auth_token_logs
-      user_auth_tokens
-      user_emails
-      user_exports
-      user_histories
-      user_ip_address_histories
-      user_open_ids
-      user_passwords
-      user_second_factors
-      user_security_keys
-      web_hook_events
-      web_hooks
-    ].to_set.freeze
-
-    # Columns with these names stay hidden in the tables that are on, so a
-    # plugin's own secrets are covered too.
-    SENSITIVE_COLUMN =
-      /
-        (\A|_)(
-          secret | password | credentials | api_key | private_key | access_token | refresh_token |
-          auth_token | email_token | resume_token | schedule_token | key_hash | token_hash |
-          code_hash | share_key | invite_key | reply_key | bounce_key | ip_address | client_ip
-        )\z
-        | \A(token | email | raw_email | email_in | email_username | incoming_email)\z
-      /x
-    TEXT_TYPES = ["character varying", "text", "json", "jsonb", "bytea", "inet", "uuid"].freeze
+    MAX_NAMES = 500
 
     VOLATILE_FUNCTIONS = %w[
       clock_timestamp
@@ -119,56 +46,89 @@ module DiscourseDataExplorer
         access
       end
 
-      # Every table and view, with its columns.
-      def columns_by_table
-        DataExplorer.schema.compact.transform_values { |columns| columns.pluck("column_name") }
-      end
-
-      def sensitive_columns(table)
-        (DataExplorer.schema[table] || []).filter_map do |column|
-          name = column["column_name"]
-          type = column["data_type"].sub(/\Avarchar.*/, "character varying")
-          if column["sensitive"] || (TEXT_TYPES.include?(type) && SENSITIVE_COLUMN.match?(name))
-            name
-          end
-        end
-      end
-
       # Whether a role with these tables has to be trusted like an admin.
       def full_trust?(scope, names)
-        scope == "all" || Array(names).any? { OFF_BY_DEFAULT.include?(_1) }
+        scope == "all" || Array(names).any? { PrivilegedData.include?(_1) }
       end
 
-      # What a role can name (CollaboratorPermissions).
-      def search(term, scope: nil)
-        names = columns_by_table.keys.sort
-        names.select! { OFF_BY_DEFAULT.include?(_1) } if scope == STANDARD
-        names.select! { _1.include?(term.downcase) } if term.present?
-        named(names)
+      # What a role can name (CollaboratorPermissions): tables, and columns as
+      # "table.column". Privileged ones are for allowing; `deny` is for the rest.
+      def search(term, scope: nil, deny: false)
+        term = term.downcase
+        names =
+          if deny
+            open_names(columns: term.include?("."))
+          elsif scope == STANDARD
+            privileged_names
+          else
+            tables | privileged_names
+          end
+        names = names.select { _1.include?(term) } if term.present?
+        named(names.sort.first(MAX_NAMES))
       end
 
       def named(names)
-        names.map { { id: _1, name: _1, sensitive: OFF_BY_DEFAULT.include?(_1) } }
+        names.map { { id: _1, name: _1, sensitive: PrivilegedData.include?(_1) } }
+      end
+
+      def tables = DataExplorer.schema.compact.keys
+
+      private
+
+      def privileged_names
+        tables.flat_map do |table|
+          next [table] if PrivilegedData.table?(table)
+          PrivilegedData.columns(table).map { "#{table}.#{_1}" }
+        end
+      end
+
+      # Any column can be denied, which is too many to list unasked.
+      def open_names(columns:)
+        open = tables.reject { PrivilegedData.table?(_1) }
+        return open if !columns
+        open.flat_map do |table|
+          names = DataExplorer.schema[table].pluck("column_name") - PrivilegedData.columns(table)
+          names.map { "#{table}.#{_1}" }
+        end
       end
     end
 
-    # `limits` are the user's roles: the scope of each and the tables it names.
+    # What one role opens: every table that isn't privileged or denied, or only
+    # those it names.
+    class Limit
+      def initialize(scope:, targets:, denied: [])
+        @scope = scope
+        @allowed = targets.to_set
+        @denied = denied.to_set
+      end
+
+      def table?(table)
+        return true if @allowed.include?(table)
+        return false if @scope != STANDARD
+        !PrivilegedData.table?(table) && !@denied.include?(table)
+      end
+
+      # Naming a privileged table is choosing to show what's in it.
+      def hidden_columns(table)
+        denied = @denied.filter_map { _1.delete_prefix("#{table}.") if _1.start_with?("#{table}.") }
+        PrivilegedData.columns(table).reject { @allowed.include?("#{table}.#{_1}") } | denied
+      end
+    end
+    private_constant :Limit
+
+    # `limits` are the user's roles, which add up: what one denies, another can
+    # still open.
     def initialize(limits)
-      @tables =
-        limits
-          .flat_map do |limit|
-            next limit[:targets] if limit[:scope] == "some"
-            self.class.columns_by_table.keys.reject { OFF_BY_DEFAULT.include?(_1) } +
-              limit[:targets]
-          end
-          .to_set
+      @limits = limits.map { Limit.new(**_1) }
     end
 
-    def table?(name) = @tables.include?(name)
+    # Anything else there is to read from, such as a view, isn't a table to open.
+    def table?(name)
+      DataExplorer.schema[name].present? && @limits.any? { _1.table?(name) }
+    end
 
-    # Naming a table that's off is choosing to show what's in it.
     def hidden_columns(table)
-      OFF_BY_DEFAULT.include?(table) ? [] : self.class.sensitive_columns(table)
+      @limits.select { _1.table?(table) }.map { _1.hidden_columns(table) }.reduce(:&) || []
     end
 
     def schema

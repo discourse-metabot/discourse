@@ -15,6 +15,16 @@ module DiscourseDataExplorer
       end
     end
 
+    # What the groups someone is in let them run.
+    def self.shared_with(user)
+      QueryGroup
+        .joins(:query)
+        .where(group_id: user.group_ids, data_explorer_queries: { hidden: false })
+        .includes(:query, :group)
+        .group_by(&:group)
+        .map { |group, rows| { group:, targets: as_targets(rows.map(&:query)) } }
+    end
+
     def self.as_targets(queries)
       queries.map { { id: _1.id, name: _1.name } }
     end

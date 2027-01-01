@@ -1,5 +1,6 @@
 import { click, fillIn, render, select } from "@ember/test-helpers";
 import { module, test } from "qunit";
+import AdminBuiltInRole from "discourse/admin/components/admin-built-in-role";
 import AdminCollaborator from "discourse/admin/components/admin-collaborator";
 import AdminFeatureCollaborators from "discourse/admin/components/admin-feature-collaborators";
 import AdminFeatureRoles from "discourse/admin/components/admin-feature-roles";
@@ -14,6 +15,13 @@ const BUILD = {
   feature: "data_explorer",
   scopable: true,
   scopes: ["standard", "some", "all"],
+  deniable: true,
+};
+
+const VIEW_EMAILS = {
+  id: "moderators.view_emails",
+  setting: "moderators_view_emails",
+  enabled: true,
 };
 
 const user = (id, username) => ({ id, username, avatar_template: "/a.png" });
@@ -25,12 +33,24 @@ const ANA = {
     {
       id: RUN.id,
       granted_by: [
-        { id: 1, name: "Reporting", targets: [{ id: 5, name: "Signups" }] },
+        {
+          kind: "role",
+          id: 1,
+          name: "Reporting",
+          targets: [{ id: 5, name: "Signups" }],
+        },
       ],
       recent_uses: 3,
       last_used_at: "2026-12-01T10:00:00Z",
     },
   ],
+  assignments: [
+    {
+      role: { id: 1, name: "Reporting" },
+      group: { id: 7, name: "data_team" },
+    },
+  ],
+  keys: [],
   last_used_at: "2026-12-01T10:00:00Z",
 };
 const BEA = {
@@ -38,7 +58,7 @@ const BEA = {
   roles: [{ id: 2, name: "Data team" }],
   permissions: [RUN, BUILD].map(({ id }) => ({
     id,
-    granted_by: [{ id: 2, name: "Data team" }],
+    granted_by: [{ kind: "role", id: 2, name: "Data team" }],
     recent_uses: 0,
   })),
   last_used_at: "2026-12-20T10:00:00Z",
@@ -48,7 +68,15 @@ function stubRoles() {
   pretender.get("/admin/collaborator-roles.json", () =>
     response({
       permissions: [RUN, BUILD],
+      moderator_permissions: [VIEW_EMAILS],
       roles: [
+        {
+          id: "moderator",
+          built_in: true,
+          name: "Moderator",
+          permissions: [{ id: VIEW_EMAILS.id }],
+          user_count: 1,
+        },
         {
           id: 2,
           name: "Data team",
@@ -79,7 +107,10 @@ module("Integration | Component | AdminFeatureRoles", function (hooks) {
   test("lists roles with a tag for each permission and a count of people", async function (assert) {
     await render(<template><AdminFeatureRoles /></template>);
 
-    assert.deepEqual(names(), ["Data team", "Reporting"]);
+    assert.deepEqual(names(), ["Moderator", "Data team", "Reporting"]);
+    assert
+      .dom("[data-item-id='moderator'] .admin-roles-list__built-in")
+      .exists();
     assert
       .dom("[data-item-id='1'] .admin-roles-list__permission")
       .hasText("Run reports")
@@ -152,6 +183,103 @@ module("Integration | Component | AdminFeatureRoles", function (hooks) {
     const row = `[data-item-id='${RUN.id}']`;
     assert.dom(row).includesText("Run reports").includesText("Used 3 times");
     assert.dom(`${row} .admin-collaborator__limit`).hasText("Only Signups");
+    assert
+      .dom(".admin-collaborator__assignment")
+      .includesText("Group data_team")
+      .includesText("No end date");
+  });
+
+  test("explains what groups, other roles and keys add for a person", async function (assert) {
+    const person = {
+      user: user(3, "mo"),
+      assignments: [{ role: { id: "moderator", name: "Moderator" } }],
+      permissions: [
+        {
+          id: "events.create",
+          granted_by: [
+            {
+              kind: "group",
+              name: "organizers",
+              setting: "discourse_post_event_allowed_on_groups",
+            },
+          ],
+          recent_uses: null,
+        },
+        {
+          id: BUILD.id,
+          granted_by: [
+            {
+              kind: "role",
+              id: 2,
+              name: "Data team",
+              via: "data_team",
+              scope: "standard",
+              targets: [],
+              denied: [{ name: "badges" }, { name: "users.title" }],
+            },
+          ],
+          recent_uses: 0,
+        },
+      ],
+      keys: [
+        {
+          kind: "api_key",
+          name: "Dashboard",
+          url: "/admin/api/keys/1",
+          access: "granular",
+          permissions: [
+            { id: RUN.id, usable: true },
+            { id: "workflows.run", usable: false },
+          ],
+          other_scopes: ["topics:read"],
+        },
+        { kind: "workflow", name: "Digest", access: "acting" },
+      ],
+    };
+
+    await render(<template><AdminCollaborator @person={{person}} /></template>);
+
+    assert
+      .dom("[data-item-id='events.create']")
+      .includesText("organizers")
+      .includesText("in a site setting")
+      .includesText("Not counted");
+    assert
+      .dom(`[data-item-id='${BUILD.id}']`)
+      .includesText("through data_team")
+      .includesText("Standard tables. Not badges, users.title");
+    assert
+      .dom("[data-item-id='api_key']")
+      .includesText("Run reports, Run workflows, which they can't do")
+      .includesText("Other scopes: topics:read");
+    assert
+      .dom("[data-item-id='workflow']")
+      .includesText("Steps that act as them");
+  });
+
+  test("changes what moderators can do", async function (assert) {
+    pretender.put(
+      "/admin/site_settings/moderators_view_emails.json",
+      (request) => {
+        assert.step(request.requestBody);
+        return response({});
+      }
+    );
+    this.owner.lookup("service:router").refresh = () => assert.step("refresh");
+    const role = { id: "moderator", built_in: true, name: "Moderator" };
+    const options = [VIEW_EMAILS];
+
+    await render(
+      <template>
+        <AdminBuiltInRole @moderatorPermissions={{options}} @role={{role}} />
+      </template>
+    );
+    assert
+      .dom("[data-permission='moderators.view_emails']")
+      .hasText("See email addresses");
+    await click("[data-permission='moderators.view_emails'] button");
+
+    assert.verifySteps(["moderators_view_emails=false", "refresh"]);
   });
 
   test("limits the tables reports can read, and warns about some", async function (assert) {
@@ -165,7 +293,14 @@ module("Integration | Component | AdminFeatureRoles", function (hooks) {
     const role = {
       id: 2,
       name: "Data team",
-      permissions: [{ id: BUILD.id, scope: "standard", targets: [emails] }],
+      permissions: [
+        {
+          id: BUILD.id,
+          scope: "standard",
+          targets: [emails],
+          denied: [{ id: "badges", name: "badges" }],
+        },
+      ],
     };
     const permissions = [BUILD];
 
@@ -177,7 +312,7 @@ module("Integration | Component | AdminFeatureRoles", function (hooks) {
     const scope = ".admin-role-permissions__scope select";
     const warning = ".admin-role-permissions__warning";
     assert.dom(scope).hasValue("standard");
-    assert.dom(".admin-role-permissions__hint").includesText("Leaves out");
+    assert.dom(".admin-role-permissions__hint").includesText("All but");
     assert.dom(warning).includesText("user_emails");
     await click(".form-kit__button[type='submit']");
 
@@ -188,7 +323,12 @@ module("Integration | Component | AdminFeatureRoles", function (hooks) {
 
     assert.verifySteps([
       JSON.stringify([
-        { id: BUILD.id, scope: "standard", target_ids: ["user_emails"] },
+        {
+          id: BUILD.id,
+          scope: "standard",
+          target_ids: ["user_emails"],
+          denied_ids: ["badges"],
+        },
       ]),
       JSON.stringify([{ id: BUILD.id, scope: "all", target_ids: null }]),
     ]);
@@ -200,11 +340,13 @@ module("Integration | Component | AdminFeatureRoles", function (hooks) {
       return response({ success: "OK" });
     });
     const role = { id: 1, name: "Reporting" };
-    const people = [ANA];
+    const assignments = [ANA];
     this.owner.lookup("service:router").refresh = () => assert.step("refresh");
 
     await render(
-      <template><AdminRolePeople @people={{people}} @role={{role}} /></template>
+      <template>
+        <AdminRolePeople @assignments={{assignments}} @role={{role}} />
+      </template>
     );
     assert.dom(".admin-role-people__add-button").isDisabled();
     await click(".admin-role-people__remove");

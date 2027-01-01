@@ -215,6 +215,12 @@ Discourse::Application.routes.draw do
         get "collaborator-roles" => "collaborator_roles#index"
         post "collaborator-roles" => "collaborator_roles#create"
         get "collaborator-roles/targets" => "collaborator_roles#targets"
+        get "collaborator-roles/assignees" => "collaborator_roles#assignees"
+        get "collaborator-roles/people/:username" => "collaborator_roles#person",
+            :constraints => {
+              username: RouteFormat.username,
+            }
+        get "collaborator-roles/:id/assignments" => "collaborator_roles#assignments"
         put "collaborator-roles/:id" => "collaborator_roles#update"
         put "collaborator-roles/:id/people" => "collaborator_roles#people"
         delete "collaborator-roles/:id" => "collaborator_roles#destroy"

@@ -7,7 +7,9 @@ class CollaboratorRole < ActiveRecord::Base
   belongs_to :created_by, class_name: "User", optional: true
   has_many :permissions, class_name: "CollaboratorRolePermission", dependent: :delete_all
   has_many :assignments, class_name: "CollaboratorRoleAssignment", dependent: :delete_all
-  has_many :users, through: :assignments
+  has_many :active_assignments, -> { active }, class_name: "CollaboratorRoleAssignment"
+  has_many :users, through: :active_assignments
+  has_many :groups, through: :active_assignments
 
   validates :name, presence: true, length: { maximum: 100 }, uniqueness: { case_sensitive: false }
   validates :description, length: { maximum: 500 }
@@ -20,7 +22,9 @@ class CollaboratorRole < ActiveRecord::Base
       name:,
       description:,
       permissions: permissions.order(:permission).to_h { [_1.permission, _1.log_details] },
-      people: users.order(:username_lower).pluck(:username),
+      people: assignments.includes(:user).filter_map { _1.user&.username }.sort,
+      groups: assignments.includes(:group).filter_map { _1.group&.name }.sort,
+      ends: assignments.select(&:expires_at).to_h { [_1.name, _1.expires_at] },
     }
   end
 

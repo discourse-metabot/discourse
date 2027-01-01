@@ -7034,7 +7034,14 @@ en:
 
   collaborator_roles:
     errors:
-      unknown_people: "Some of these people don't have an account here."
+      unknown_people: "Some of these aren't a person, a bot or a custom group here. Groups that anyone can join can't have a role."
+    built_in:
+      admin:
+        name: "Admin"
+        description: "Everything, including giving people roles."
+      moderator:
+        name: "Moderator"
+        description: "The review queue, users and flags, plus the options turned on here."
   discourse_id:
     already_registered: "This site is already registered with Discourse ID"
     errors:

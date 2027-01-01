@@ -1,6 +1,5 @@
 import Component from "@glimmer/component";
 import { tracked } from "@glimmer/tracking";
-import { concat } from "@ember/helper";
 import { action } from "@ember/object";
 import { service } from "@ember/service";
 import AdminCollaboratorCell from "discourse/admin/components/admin-collaborator-cell";
@@ -11,17 +10,15 @@ import AdminRolePicker from "discourse/admin/components/admin-role-picker";
 import { endDate } from "discourse/admin/lib/collaborator-roles";
 import { ajax } from "discourse/lib/ajax";
 import { popupAjaxError } from "discourse/lib/ajax-error";
-import getURL from "discourse/lib/get-url";
 import DButton from "discourse/ui-kit/d-button";
-import dIcon from "discourse/ui-kit/helpers/d-icon";
 import { i18n } from "discourse-i18n";
 
 const TIMEFRAMES = ["forever", "day", "week", "month"];
 
-const nameOf = ({ user, group }) => user?.username ?? group.name;
+const nameOf = ({ user }) => user.username;
 
-// Spike: the people, bots and groups that have a role. Adding and removing
-// them saves right away. Admins and moderators are only listed.
+// Spike: the people and bots that have a role. Adding and removing them saves
+// right away. Admins and moderators are only listed.
 export default class AdminRolePeople extends Component {
   @service router;
   @service toasts;
@@ -142,29 +139,7 @@ export default class AdminRolePeople extends Component {
           {{/unless}}
         </:head>
         <:row as |assignment cell|>
-          {{#if assignment.group}}
-            <td class="d-table__cell --overview">
-              <a
-                class="d-table__overview-link admin-collaborator-cell"
-                href={{getURL (concat "/g/" assignment.group.name)}}
-              >
-                <span class="admin-collaborator-cell__icon">{{dIcon
-                    "users"
-                  }}</span>
-                <span class="admin-collaborator-cell__names">
-                  <span
-                    class="d-table__overview-name admin-list__name"
-                  >{{assignment.group.name}}</span>
-                  <span class="d-table__overview-about">{{i18n
-                      "admin.roles.group_people"
-                      count=assignment.group.user_count
-                    }}</span>
-                </span>
-              </a>
-            </td>
-          {{else}}
-            <AdminCollaboratorCell @person={{assignment}} />
-          {{/if}}
+          <AdminCollaboratorCell @person={{assignment}} />
           {{#unless @role.built_in}}
             <cell.Detail
               class="admin-role-people__ends"

@@ -27,8 +27,8 @@ class Admin::CollaboratorRolesController < Admin::AdminController
     render json: { person: CollaboratorAccess.new(user).details(user) }
   end
 
-  # The people, bots and groups a role was given to. Admins and moderators are
-  # managed on their own pages.
+  # The people and bots a role was given to. Admins and moderators are managed
+  # on their own pages.
   def assignments
     if CollaboratorRole::BuiltIn::IDS.include?(params[:id])
       users = CollaboratorRole::BuiltIn.users(params[:id]).order(:username_lower)
@@ -37,27 +37,25 @@ class Admin::CollaboratorRolesController < Admin::AdminController
 
     role = CollaboratorRole.find_by(id: params[:id])
     raise Discourse::NotFound if role.nil?
-    assignments = role.active_assignments.includes(:user, group: :group_users).to_a
+    assignments = role.active_assignments.includes(:user).to_a
     render json: {
              assignments:
                assignments
-                 .sort_by { [_1.group ? 0 : 1, _1.name.downcase] }
+                 .sort_by { _1.user.username_lower }
                  .map do |assignment|
                    {
-                     user: assignment.user && user_json(assignment.user),
-                     bot: assignment.user&.bot?,
-                     group: assignment.group && group_json(assignment.group),
+                     user: user_json(assignment.user),
+                     bot: assignment.user.bot?,
                      expires_at: assignment.expires_at,
                    }
                  end,
            }
   end
 
-  # People, bots and groups a role can go to.
+  # People and bots a role can go to.
   def assignees
     term = params[:term].to_s.strip.downcase
     like = "#{User.sanitize_sql_like(term)}%"
-    groups = CollaboratorRoleAssignment.assignable_groups.where("lower(name) LIKE ?", like)
     users =
       User
         .where(active: true, staged: false)
@@ -66,12 +64,11 @@ class Admin::CollaboratorRolesController < Admin::AdminController
         .order(Arel.sql("last_seen_at DESC NULLS LAST"))
     render json: {
              assignees:
-               groups.order(:name).limit(5).map { { id: _1.name, name: _1.name, kind: "group" } } +
-                 users
-                   .limit(15)
-                   .map do |user|
-                     { id: user.username, name: user.username, kind: user.bot? ? "bot" : "user" }
-                   end,
+               users
+                 .limit(15)
+                 .map do |user|
+                   { id: user.username, name: user.username, kind: user.bot? ? "bot" : "user" }
+                 end,
            }
   end
 
@@ -157,8 +154,4 @@ class Admin::CollaboratorRolesController < Admin::AdminController
   end
 
   def user_json(user) = serialize_data(user, BasicUserSerializer, root: false)
-
-  def group_json(group)
-    { id: group.id, name: group.name, user_count: group.user_count }
-  end
 end

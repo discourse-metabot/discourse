@@ -24,10 +24,6 @@ const usage = ({ recent_uses: count }) => {
 };
 const settingURL = (name) =>
   getURL(`/admin/site_settings/category/all_results?filter=${name}`);
-const given = ({ group }) =>
-  group
-    ? i18n("admin.roles.given_to_group", { group: group.name })
-    : i18n("admin.roles.given_directly");
 
 const Tag = <template>
   <span class="d-table-badge" ...attributes><span
@@ -47,9 +43,6 @@ const Source = <template>
     {{/if}}
   {{else}}
     <LinkTo @model={{@source.id}} @route="adminRole">{{@source.name}}</LinkTo>
-    {{#if @source.via}}
-      {{i18n "admin.roles.through_group" group=@source.via}}
-    {{/if}}
   {{/if}}
   {{#let (limitText @permission @source) as |text|}}
     {{#if text}}
@@ -98,7 +91,6 @@ const AdminCollaborator = <template>
       >
         <:head as |Header|>
           <Header>{{i18n "admin.roles.role"}}</Header>
-          <Header>{{i18n "admin.roles.given"}}</Header>
           <Header>{{i18n "admin.roles.ends"}}</Header>
         </:head>
         <:row as |assignment cell|>
@@ -109,9 +101,6 @@ const AdminCollaborator = <template>
               @route="adminRole"
             >{{assignment.role.name}}</LinkTo>
           </td>
-          <cell.Detail @label={{i18n "admin.roles.given"}}>{{given
-              assignment
-            }}</cell.Detail>
           <cell.Detail @label={{i18n "admin.roles.ends"}}>
             {{#if assignment.expires_at}}
               {{endDate assignment.expires_at}}

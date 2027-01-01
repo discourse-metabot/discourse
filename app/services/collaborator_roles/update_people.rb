@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
-# Gives people, bots and groups a role, or takes it away from them. Both are
-# named the same way, as a username can't also be a group's name.
+# Gives people and bots a role, or takes it away from them.
 class CollaboratorRoles::UpdatePeople
   include Service::Base
 
@@ -38,10 +37,7 @@ class CollaboratorRoles::UpdatePeople
   end
 
   def fetch_added(params:)
-    names = normalized(params.add)
-    users = User.where(username_lower: names).where.not(id: Discourse::SYSTEM_USER_ID)
-    groups = CollaboratorRoleAssignment.assignable_groups.where("lower(name) IN (?)", names)
-    users.to_a + groups.to_a
+    User.where(username_lower: normalized(params.add)).where.not(id: Discourse::SYSTEM_USER_ID).to_a
   end
 
   def all_found(params:, added:)
@@ -51,19 +47,14 @@ class CollaboratorRoles::UpdatePeople
   def remove_people(role:, params:)
     context[:before] = role.log_details
     names = normalized(params.remove)
-    role
-      .assignments
-      .where(user_id: User.where(username_lower: names).select(:id))
-      .or(role.assignments.where(group_id: Group.where("lower(name) IN (?)", names).select(:id)))
-      .delete_all
+    role.assignments.where(user_id: User.where(username_lower: names).select(:id)).delete_all
   end
 
   # Someone who already has the role gets the new end date.
   def add_people(role:, added:, params:, guardian:)
     expires_at = BotRoleGrant.deadline(params.timeframe, nil)
-    added.each do |who|
-      key = who.is_a?(Group) ? { group_id: who.id } : { user_id: who.id }
-      role.assignments.find_or_initialize_by(key).update!(assigned_by: guardian.user, expires_at:)
+    added.each do |user|
+      role.assignments.find_or_initialize_by(user:).update!(assigned_by: guardian.user, expires_at:)
     end
   end
 

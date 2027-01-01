@@ -9966,14 +9966,10 @@ en:
         option_saved: "Saved"
         bot: "Bot"
         group: "Group"
-        through_group: "through %{group}"
         from_setting: "in a site setting"
         except: "Not %{names}"
         ends: "Ends"
         ends_never: "No end date"
-        given: "Given to"
-        given_directly: "This person"
-        given_to_group: "Group %{group}"
         not_counted: "Not counted"
         lasts: "For how long"
         timeframe:
@@ -9981,9 +9977,6 @@ en:
           day: "1 day"
           week: "1 week"
           month: "1 month"
-        group_people:
-          one: "Everyone in the group (%{count} person)"
-          other: "Everyone in the group (%{count} people)"
         access:
           roles: "Roles"
           no_roles: "No roles."
@@ -10018,7 +10011,7 @@ en:
           other: "Used %{count} times"
         not_used: "Not used"
         add_people: "Add"
-        people_placeholder: "Add people, bots or groups"
+        people_placeholder: "Add people or bots"
         people_added:
           one: "%{count} added"
           other: "%{count} added"

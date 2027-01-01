@@ -7034,7 +7034,7 @@ en:
 
   collaborator_roles:
     errors:
-      unknown_people: "Some of these aren't a person, a bot or a custom group here. Groups that anyone can join can't have a role."
+      unknown_people: "Some of these aren't a person or a bot here."
     built_in:
       admin:
         name: "Admin"

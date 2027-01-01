@@ -1,34 +1,23 @@
 # frozen_string_literal: true
 
 # Spike: what people can do and where each part of it comes from: a built-in
-# role, a custom role they have themselves or through a group, or a group that a
-# setting or a report names. `people` is for the list of everyone with a role;
-# `details` adds the keys and apps that act for one person.
+# role, a custom role, or a group that a setting or a report names. `people` is
+# for the list of everyone with a role; `details` adds the keys and apps that act
+# for one person.
 class CollaboratorAccess
   # Who has which roles, read once for all of them.
   def initialize(user = nil)
-    assignments =
-      user ? CollaboratorRoleAssignment.for_user(user) : CollaboratorRoleAssignment.active
+    assignments = CollaboratorRoleAssignment.active
+    assignments = assignments.where(user:) if user
     @assignments =
-      assignments.includes(:user, :group, :assigned_by, collaborator_role: :permissions).to_a
-    groups =
-      CollaboratorRoleAssignment.assignable_groups.where(id: @assignments.filter_map(&:group_id))
-    members = GroupUser.where(group_id: groups.select(:id))
-    members = members.where(user_id: user.id) if user
-    @group_ids =
-      members.pluck(:user_id, :group_id).group_by(&:first).transform_values { _1.map(&:last) }
+      assignments.includes(:assigned_by, collaborator_role: :permissions).group_by(&:user_id)
   end
 
-  def user_ids = @assignments.filter_map(&:user_id) | @group_ids.keys
-
-  # Everyone a role is for, counting a group's members.
-  def count_by_role
-    user_ids.flat_map { |id| assignments_of(id).map(&:collaborator_role_id).uniq }.tally
-  end
+  def count_by_role = @assignments.values.flatten.map(&:collaborator_role_id).tally
 
   def people
     staff = CollaboratorRole::BuiltIn::IDS.flat_map { CollaboratorRole::BuiltIn.users(_1).ids }
-    users = User.where(id: user_ids | staff).order(:username_lower).to_a
+    users = User.where(id: @assignments.keys | staff).order(:username_lower).to_a
     usage = CollaboratorPermissionUse.summary(users.map(&:id))
     users.map { person(_1, usage[_1.id] || {}) }
   end
@@ -53,7 +42,6 @@ class CollaboratorAccess
         id: assignment.collaborator_role_id,
         name: assignment.collaborator_role.name,
       },
-      group: assignment.group && { id: assignment.group.id, name: assignment.group.name },
       assigned_by: assignment.assigned_by&.username,
       expires_at: assignment.expires_at,
     }
@@ -76,15 +64,12 @@ class CollaboratorAccess
 
   private
 
-  def assignments_of(user_id)
-    groups = @group_ids[user_id] || []
-    @assignments.select { _1.user_id == user_id || (_1.group_id && groups.include?(_1.group_id)) }
-  end
+  def assignments_of(user_id) = @assignments[user_id] || []
 
   def person(user, usage, groups: false)
     assignments = assignments_of(user.id)
     built_in = CollaboratorRole::BuiltIn.of(user)
-    roles = assignments.map(&:collaborator_role).uniq.sort_by { _1.name.downcase }
+    roles = assignments.map(&:collaborator_role).sort_by { _1.name.downcase }
     roles = roles.map { { id: _1.id, name: _1.name } }
     roles.unshift(built_in_json(built_in)) if built_in
     permissions =
@@ -140,7 +125,6 @@ class CollaboratorAccess
       kind: "role",
       id: role.id,
       name: role.name,
-      via: assignment.group&.name,
       scope: own&.dig(:scope),
       targets: own&.dig(:targets),
       denied: own&.dig(:denied),

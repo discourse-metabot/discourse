@@ -95,7 +95,6 @@ RSpec.describe Admin::CollaboratorRolesController do
           "kind" => "role",
           "id" => id,
           "name" => "Reporting",
-          "via" => nil,
           "scope" => "some",
           "targets" => [{ "id" => 2, "name" => "Two" }],
           "denied" => nil,
@@ -142,25 +141,23 @@ RSpec.describe Admin::CollaboratorRolesController do
     )
   end
 
-  it "gives a role to groups and bots, until a date" do
+  it "gives a role to people and bots, until a date, and not to groups" do
     bot = Fabricate(:user, id: -4242, username: "helper_bot")
-    group = Fabricate(:group, name: "data_team", users: [bob])
-    open_group = Fabricate(:group, name: "anyone", public_admission: true, users: [alice])
+    Fabricate(:group, name: "data_team", users: [alice])
     role = CollaboratorRole.create!(name: "Reporting")
     role.permissions.create!(permission: "things.run")
     can = ->(user) { User.find(user.id).guardian.has_collaborator_permission?("things.run") }
     sign_in(admin)
 
     get "/admin/collaborator-roles/assignees.json", params: { term: "data" }
-    expect(response.parsed_body["assignees"].map { _1["kind"] }).to eq(["group"])
-    get "/admin/collaborator-roles/assignees.json", params: { term: "anyone" }
     expect(response.parsed_body["assignees"]).to be_empty
+    get "/admin/collaborator-roles/assignees.json", params: { term: "helper" }
+    expect(response.parsed_body["assignees"].sole).to include("id" => "helper_bot", "kind" => "bot")
 
-    change_people(role.id, add: %w[anyone])
+    change_people(role.id, add: %w[helper_bot data_team])
     expect(response.status).to eq(422)
-    change_people(role.id, add: %w[admins])
-    expect(response.status).to eq(422)
-    change_people(role.id, add: %w[helper_bot data_team], timeframe: "week")
+    expect(can.(bot)).to eq(false)
+    change_people(role.id, add: %w[helper_bot bob], timeframe: "week")
     expect(response.status).to eq(200), response.body
     expect([bot, bob, alice].map(&can)).to eq([true, true, false])
 
@@ -168,14 +165,6 @@ RSpec.describe Admin::CollaboratorRolesController do
     expect(response.parsed_body["assignments"].map { _1["expires_at"] }).to all(be_present)
     get "/admin/collaborator-roles.json"
     expect(custom_roles.sole["user_count"]).to eq(2)
-
-    # Opened up since.
-    group.update!(public_admission: true)
-    expect(can.(bob)).to eq(false)
-    group.update!(public_admission: false)
-    group.remove(bob)
-    expect(can.(bob)).to eq(false)
-    group.add(bob)
 
     freeze_time(8.days.from_now)
     expect([bot, bob].map(&can)).to eq([false, false])
@@ -203,7 +192,7 @@ RSpec.describe Admin::CollaboratorRolesController do
     SiteSetting.create_topic_allowed_groups = group.id.to_s
     role = CollaboratorRole.create!(name: "Reporting")
     role.permissions.create!(permission: "things.run", target_ids: [1])
-    role.assignments.create!(group:, assigned_by: admin)
+    role.assignments.create!(user: alice, assigned_by: admin)
     key = ApiKey.new(user: alice, created_by: admin, description: "Sync", scope_mode: "granular")
     key.api_key_scopes.build(resource: "topics", action: "write")
     key.api_key_scopes.build(resource: "topics", action: "read")
@@ -213,19 +202,10 @@ RSpec.describe Admin::CollaboratorRolesController do
 
     get "/admin/collaborator-roles/people/alice.json"
     person = response.parsed_body["person"]
-    expect(person["assignments"].sole).to include(
-      "group" => {
-        "id" => group.id,
-        "name" => "data_team",
-      },
-      "assigned_by" => admin.username,
-    )
+    expect(person["assignments"].sole).to include("assigned_by" => admin.username)
     by_id = person["permissions"].index_by { _1["id"] }
     expect(by_id.keys).to contain_exactly("things.run", "things.post")
-    expect(by_id["things.run"]["granted_by"].sole).to include(
-      "kind" => "role",
-      "via" => "data_team",
-    )
+    expect(by_id["things.run"]["granted_by"].sole).to include("kind" => "role")
     expect(by_id["things.post"]["granted_by"].sole).to include(
       "kind" => "group",
       "name" => "data_team",

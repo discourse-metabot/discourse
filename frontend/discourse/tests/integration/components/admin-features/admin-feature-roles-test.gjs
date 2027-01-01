@@ -47,7 +47,6 @@ const ANA = {
   assignments: [
     {
       role: { id: 1, name: "Reporting" },
-      group: { id: 7, name: "data_team" },
     },
   ],
   keys: [],
@@ -183,10 +182,7 @@ module("Integration | Component | AdminFeatureRoles", function (hooks) {
     const row = `[data-item-id='${RUN.id}']`;
     assert.dom(row).includesText("Run reports").includesText("Used 3 times");
     assert.dom(`${row} .admin-collaborator__limit`).hasText("Only Signups");
-    assert
-      .dom(".admin-collaborator__assignment")
-      .includesText("Group data_team")
-      .includesText("No end date");
+    assert.dom(".admin-collaborator__assignment").includesText("No end date");
   });
 
   test("explains what groups, other roles and keys add for a person", async function (assert) {
@@ -212,7 +208,6 @@ module("Integration | Component | AdminFeatureRoles", function (hooks) {
               kind: "role",
               id: 2,
               name: "Data team",
-              via: "data_team",
               scope: "standard",
               targets: [],
               denied: [{ name: "badges" }, { name: "users.title" }],
@@ -246,7 +241,6 @@ module("Integration | Component | AdminFeatureRoles", function (hooks) {
       .includesText("Not counted");
     assert
       .dom(`[data-item-id='${BUILD.id}']`)
-      .includesText("through data_team")
       .includesText("Standard tables. Not badges, users.title");
     assert
       .dom("[data-item-id='api_key']")

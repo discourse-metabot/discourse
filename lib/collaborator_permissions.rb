@@ -108,7 +108,7 @@ module CollaboratorPermissions
       rows =
         CollaboratorRolePermission.where(
           collaborator_role_id:
-            CollaboratorRoleAssignment.for_user(user).select(:collaborator_role_id),
+            CollaboratorRoleAssignment.active.where(user:).select(:collaborator_role_id),
         ).to_a
 
       @grants = {}

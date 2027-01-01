@@ -5,9 +5,6 @@ import DMultiSelect from "discourse/ui-kit/d-multi-select";
 import dIcon from "discourse/ui-kit/helpers/d-icon";
 import DSelect from "discourse/ui-kit/select/d-select";
 
-const ICONS = { group: "users", bot: "robot" };
-const iconOf = ({ kind }) => ICONS[kind];
-
 // Spike: picks several records, `{ id, name, kind }`, from what `@load` finds
 // for a term. `@value` and `@onChange` hold the records, for their names.
 export default class AdminRolePicker extends Component {
@@ -49,9 +46,7 @@ export default class AdminRolePicker extends Component {
       >
         <:selection as |item|>{{item.name}}</:selection>
         <:result as |item|>
-          {{#let (iconOf item) as |icon|}}
-            {{#if icon}}{{dIcon icon}}{{/if}}
-          {{/let}}
+          {{#if (eq item.kind "bot")}}{{dIcon "robot"}}{{/if}}
           {{item.name}}
         </:result>
       </DMultiSelect>
